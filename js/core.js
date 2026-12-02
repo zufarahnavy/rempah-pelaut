@@ -100,6 +100,14 @@ const ICONS = {
   list: '<path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>', ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
   'check-sq': '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/>'
 };
+Object.assign(ICONS, {
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+  'arr-r': '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  'arr-l': '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
+  wa: '<path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 7.8 19.6z"/><path d="M9 9.5c.3 1.6 2.1 4 4.5 4.8l1-1.2 2 .8-.4 1.8c-3.6.6-8.4-3.4-8.3-7.4l1.8-.6.9 1.9z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+});
 const ic = (n, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.info}</svg>`;
 
 /* ---------------- Status jaringan ---------------- */
@@ -127,16 +135,15 @@ const Topline = {
 };
 
 /* ---------------- API ---------------- */
-const VERSI_APP = '1.2.0';
-/* Versi 1.2 hanya mengubah tampilan: tetap memakai API server 1.1 (berkas .gs tidak perlu diganti).
-   Server dianggap cocok bila versinya >= VERSI_API_MIN (mayor.minor). */
-const VERSI_API_MIN = '1.1';
+const VERSI_APP = '2.0.0';
+/* Tampilan v2.0 membutuhkan server v2.0 (Kode.gs + Setup.gs versi 2, lalu perbaruiSkema()). */
+const VERSI_API_MIN = '2.0';
 function serverCocok(sv) {
   if (!sv) return true;
   const a = String(sv).split('.').map(Number), b = VERSI_API_MIN.split('.').map(Number);
   return a[0] > b[0] || (a[0] === b[0] && (a[1] || 0) >= b[1]);
 }
-const READ_RE = /(\.(list|get|status)$)|^(boot|hariIni|dashboard|analitik|ping|publik\.boot|de\.ringkas|pengaturan\.get|sistem\.status|audit\.list|de\.dokumen\.prefill)$/;
+const READ_RE = /(\.(list|get|status|saran)$)|^(boot|hari|kalender|labarugi|dashboard|analitik|ping|publik\.boot|pengaturan\.get|sistem\.status|audit\.list)$/;
 const API = {
   url: ((window.APP_CONFIG || {}).GAS_URL || '').trim(),
   token: localStorage.getItem('rp:tok') || '',
@@ -259,7 +266,7 @@ async function tulis(action, data, opt = {}) {
         tambah = { pin: pin, pinSaya: pin };
       } else if (r.code === 'ALASAN_KOREKSI') {
         jeda();
-        const al = await mintaTeks({ title: 'Koreksi hari yang sudah closing', label: 'Alasan koreksi (tercatat di riwayat)', placeholder: 'mis. nota belanja sore terlambat dicatat', ok: 'Simpan koreksi', min: 5, area: true, catatan: 'Hari tetap terkunci. Saldo hari ini dan hari-hari berikutnya dihitung ulang otomatis, dan slip yang sudah terbit diberi tanda "dikoreksi".' });
+        const al = await mintaTeks({ title: 'Koreksi hari yang sudah closing', label: 'Alasan koreksi (tercatat di riwayat)', placeholder: 'mis. nota belanja sore terlambat dicatat', ok: 'Simpan koreksi', min: 5, area: true, catatan: 'Tanggal tetap terkunci. Saldo tanggal itu dan sesudahnya dihitung ulang otomatis.' });
         if (!al) { selesai(); return { success: false, batal: true, message: 'Dibatalkan.' }; }
         tambah = { alasan: al };
       } else break;
@@ -281,7 +288,7 @@ async function tulis(action, data, opt = {}) {
   }
 }
 
-/* ---------------- Antrean offline (POS & biaya) — status Pending / Berhasil / Gagal ---------------- */
+/* ---------------- Antrean offline (penjualan & biaya) — status Pending / Berhasil / Gagal ---------------- */
 const Antrean = {
   busy: false, terakhir: 0,
   list() { try { return JSON.parse(localStorage.getItem('rp:q') || '[]'); } catch (e) { return []; } },
@@ -445,8 +452,8 @@ function deltaHTML(p, kebalik) {
   return `<span class="delta ${p === 0 ? 'flat' : baik ? 'up' : 'down'}">${ic(naik ? 'arr-up' : 'arr-down', 'sm')}${fmtNum(Math.abs(p), 1)}%</span>`;
 }
 function badgeStatus(s) {
-  const m = { 'Terkunci': 'success', 'Tersimpan': 'info', 'Terbuka': 'warning', 'Dibuka': 'danger', 'Aman': 'success', 'Menipis': 'warning', 'Kritis': 'danger', 'Habis': 'danger', 'Baik': 'success', 'Perlu Ganti': 'warning', 'Rusak': 'danger', 'Belanja': 'danger', 'TERBIT': 'success', 'MENUNGGU_TTD': 'warning', 'DRAF': 'info', 'DITARIK': 'danger', 'Antrean': 'warning', 'BATAL': 'danger', 'DIKOREKSI': 'warning', 'ARSIP': '' };
-  const lbl = { MENUNGGU_TTD: 'Menunggu TTD', TERBIT: 'Terbit', DRAF: 'Draf', DITARIK: 'Ditarik', Antrean: 'Pending', BATAL: 'Dibatalkan', DIKOREKSI: 'Dikoreksi', ARSIP: 'Diarsipkan' }[s] || s;
+  const m = { 'Terkunci': 'success', 'Tersimpan': 'info', 'Terbuka': 'warning', 'Dibuka': 'danger', 'Baik': 'success', 'Perlu Ganti': 'warning', 'Rusak': 'danger', 'Belanja': 'danger', 'Antrean': 'warning', 'BATAL': 'danger', 'Libur': '', 'Tanpa closing': 'info', 'Belum dicatat': 'warning', 'BELUM BAYAR': 'danger', 'DP': 'warning', 'LUNAS': 'success', 'Dibatalkan': 'danger', 'Bahan': 'info', 'Alat': 'gold' };
+  const lbl = { Antrean: 'Pending', BATAL: 'Dibatalkan', 'BELUM BAYAR': 'Belum bayar', DP: 'DP diterima', LUNAS: 'Lunas', Terkunci: 'Dikunci' }[s] || s;
   return `<span class="badge ${m[s] || ''}">${esc(lbl)}</span>`;
 }
 function kosongHTML(teks = 'Belum ada data', ikon = 'box') { return `<div class="tbl-empty">${ic(ikon)}<div>${esc(teks)}</div></div>`; }
@@ -485,7 +492,7 @@ function bulkBarHTML(n, tombol) { return n ? `<div class="bulk-bar"><span class=
 /* Pembatalan (void) massal: data tidak dihapus — diberi status BATAL + alasan, tercatat di audit. */
 async function batalkanData(items, opt = {}) {
   if (!items.length) return null;
-  const al = await mintaTeks({ title: 'Batalkan ' + items.length + ' data', label: 'Alasan pembatalan', placeholder: opt.contoh || 'mis. salah input menu', ok: 'Batalkan data', min: 3, area: true, catatan: 'Data tidak dihapus: ditandai "Dibatalkan" beserta alasan dan nama Anda, lalu tidak dihitung dalam omset dan saldo.' });
+  const al = await mintaTeks({ title: opt.judul || ('Batalkan ' + items.length + ' data'), label: 'Alasan pembatalan', placeholder: opt.contoh || 'mis. salah input', ok: opt.ok || 'Batalkan data', min: 3, area: true, catatan: opt.catatan || 'Data tidak dihapus: ditandai "Dibatalkan" beserta alasan dan nama Anda, lalu tidak dihitung dalam laporan.' });
   if (!al) return null;
   const r = await tulis('trx.batal', { items, alasan: al }, { teks: 'Membatalkan data…', toast: false });
   if (r.success) {
@@ -502,7 +509,7 @@ const FONT_SERIF = ['Playfair Display', 'Lora', 'DM Serif Display', 'Merriweathe
 /* Tema bawaan v1.2 "Clean SaaS · hijau rempah". */
 const TEMA_BAWAAN = { primary: '#059669', primaryHover: '#047857', secondary: '#0F172A', bg: '#F8FAFC', card: '#FFFFFF', text: '#0F172A', muted: '#64748B', border: '#E2E8F0', success: '#16A34A', danger: '#DC2626', warning: '#D97706', radius: 16, gaya: 2 };
 /* Tema bawaan versi lama yang tersimpan di Sheets diganti tampilan v1.2.
-   Tema yang sengaja diubah Owner (atau disimpan dari v1.2, bertanda gaya:2) tidak disentuh. */
+   Tema yang sengaja diubah Superadmin (atau disimpan dari v1.2, bertanda gaya:2) tidak disentuh. */
 function temaEfektif(t) {
   const lama = [['#B8862D', '#F5EBD7'], ['#A8782A', '#F5F3EF'], ['#A8782A', '#F6F1E7']];
   if (!t || !t.primary) return Object.assign({}, TEMA_BAWAAN);
@@ -531,10 +538,14 @@ function terapkanTema(app) {
 (function temaAwal() { try { const s = JSON.parse(localStorage.getItem('rp:tema') || 'null'); if (s) terapkanTema(s); } catch (e) { } })();
 
 /* ---------------- Ekspor & PRATINJAU dokumen ---------------- */
+/* Pustaka PDF & Excel disimpan di situs sendiri (js/lib) → dimuat sekali, disimpan service worker, bisa offline.
+   jsPDF dimuat diam-diam saat perangkat menganggur agar "Unduh PDF" terasa instan. */
 const Lib = {
-  muat(src) { return new Promise((res, rej) => { if ($(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Gagal memuat pustaka ekspor. Periksa koneksi internet.')); document.head.appendChild(s); }); },
-  xlsx() { return window.XLSX ? Promise.resolve() : this.muat('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); },
-  async pdf() { if (!window.jspdf) await this.muat('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'); if (!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable)) await this.muat('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'); }
+  janji: {},
+  muat(src) { if (this.janji[src]) return this.janji[src]; this.janji[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = () => { delete this.janji[src]; s.remove(); rej(new Error('Gagal memuat pustaka dokumen. Periksa koneksi lalu coba lagi.')); }; document.head.appendChild(s); }); return this.janji[src]; },
+  xlsx() { return window.XLSX ? Promise.resolve() : this.muat('js/lib/xlsx.full.min.js?v=0.18.5'); },
+  async pdf() { if (!window.jspdf) await this.muat('js/lib/jspdf.umd.min.js?v=2.5.1'); if (!(window.jspdf.jsPDF.API.autoTable)) await this.muat('js/lib/jspdf.plugin.autotable.min.js?v=3.8.2'); },
+  siapkan() { const j = () => this.pdf().catch(() => { }); if ('requestIdleCallback' in window) requestIdleCallback(j, { timeout: 4000 }); else setTimeout(j, 2500); }
 };
 /* nilai sel untuk tampilan/berkas. kolom: [{k, l, t:'rp'|'num'|'tgl'|'txt', f?}] */
 const nilaiSel = (k, r) => (typeof k.f === 'function' ? k.f(r) : r[k.k]);
@@ -578,6 +589,19 @@ async function buatPDF(judul, kolom, baris, ringkasan, opsi = {}) {
 const b64Blob = (b64, mime) => { const bin = atob(b64), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], { type: mime }); };
 const pdfInline = () => navigator.pdfViewerEnabled !== false && innerWidth > 768;
 const Pratinjau = {
+  /* PDF buatan browser (jsPDF): tampil di dalam aplikasi lalu unduh / cetak */
+  pdfDoc(doc, nama, judul = 'Pratinjau PDF', ket = '') {
+    const url = URL.createObjectURL(doc.output('blob'));
+    const m = Modal.open({
+      title: esc(judul), sub: ket, size: 'xl',
+      body: pdfInline() ? `<iframe class="pv-frame" src="${url}#view=FitH" title="${esc(judul)}"></iframe>` : `<div class="notice info">${ic('info')}<div>Peramban di perangkat ini tidak bisa menampilkan PDF di dalam aplikasi. Tekan <b>Buka</b> untuk melihatnya, atau <b>Unduh</b>.</div></div>`,
+      foot: `<a class="btn" href="${url}" target="_blank" rel="noopener">${ic('ext', 'sm')}Buka</a><button class="btn" data-ct>${ic('printer', 'sm')}Cetak</button><button class="btn primary" data-dl>${ic('download', 'sm')}Unduh PDF</button>`,
+      onClose: () => setTimeout(() => URL.revokeObjectURL(url), 60000)
+    });
+    $('[data-dl]', m.el).onclick = () => { doc.save(nama); toast(nama + ' diunduh.', 'success'); };
+    $('[data-ct]', m.el).onclick = () => { try { doc.autoPrint(); } catch (e) { } window.open(URL.createObjectURL(doc.output('blob')), '_blank'); };
+    return m;
+  },
   tabelHTML(judul, kolom, baris, ringkasan, maks = 300) {
     const isi = baris.slice(0, maks).map((r) => `<tr>${kolom.map((k) => `<td class="${k.t === 'rp' || k.t === 'num' ? 'r' : ''}">${esc(teksSel(k, r))}</td>`).join('')}</tr>`).join('');
     return `<div class="pv-sheet"><h3>${esc(judul)}</h3><div class="meta">${esc(Store.app ? Store.app.nama + ' · ' + (Store.app.lokasi || '') : '')}</div><div class="table-wrap"><table><thead><tr>${kolom.map((k) => `<th class="${k.t === 'rp' || k.t === 'num' ? 'r' : ''}">${esc(k.l)}</th>`).join('')}</tr></thead><tbody>${isi || `<tr><td colspan="${kolom.length}">Tidak ada data pada rentang ini.</td></tr>`}</tbody></table></div>${baris.length > maks ? `<p class="pv-note">Menampilkan ${maks} dari ${fmtNum(baris.length)} baris. Berkas unduhan memuat semua baris.</p>` : ''}${ringkasan && ringkasan.length ? `<div class="ring">${ringkasan.map((r) => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>` : ''}</div>`;
@@ -611,7 +635,7 @@ const Pratinjau = {
     });
     return m;
   },
-  /* PDF dari server (dokumen resmi): tampil di dalam aplikasi sebelum diunduh */
+  /* PDF dalam bentuk base64: tampil di dalam aplikasi sebelum diunduh */
   pdfBase64(b64, nama, judul = 'Pratinjau PDF', ket = '') {
     const url = URL.createObjectURL(b64Blob(b64, 'application/pdf'));
     const m = Modal.open({

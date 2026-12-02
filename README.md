@@ -1,32 +1,24 @@
-# Minuman Rempah Pelaut — Management System
+# Minuman Rempah Pelaut
 
-Aplikasi kasir & pembukuan lapak minuman rempah: POS kasir (tampilan kartu atau daftar), pengeluaran operasional, Daily Closing berantai, belanja bahan, stok & opname, aset, rekap kas, analitik penjualan, laporan Excel/PDF dengan pratinjau, dan dokumen resmi ber-QR.
+Aplikasi pencatatan usaha minuman rempah: catat penjualan harian (kartu atau spreadsheet), biaya operasional, preview & closing, kalender jualan & libur, belanja bahan & alat (nota PDF), pesanan acara dengan invoice & kwitansi PDF, aset, rekap kas, laba-rugi bulanan, analitik, dan laporan Excel/PDF.
 
-- **Frontend**: HTML/CSS/JS murni (PWA), dihosting di GitHub Pages. Repository ini.
+- **Frontend**: HTML/CSS/JS murni (PWA), dihosting di Vercel. Repository ini.
 - **Backend**: Google Apps Script sebagai REST API (Google Sheets + Drive). Kodenya **tidak** disimpan di sini.
 
-Versi: **1.2.0** (bekerja dengan backend 1.1.x)
+Versi: **2.0.0** (wajib bersama backend 2.0.0)
 
-## Satu-satunya berkas yang perlu diubah
+## Peran
+Superadmin (akses penuh), Admin (halaman & aturan diatur Superadmin), Staff (hanya catat penjualan, biaya, preview & closing).
 
-`js/config.js` → isi `GAS_URL` dengan URL Web App Apps Script (berakhiran `/exec`).
+## Satu-satunya konfigurasi
+`js/config.js` → `GAS_URL` = URL Web App Apps Script (berakhiran `/exec`). Bukan rahasia.
 
 ## Panduan
-
-Langkah lengkap ada di [PANDUAN-INSTALASI.md](PANDUAN-INSTALASI.md): pasang backend, deploy, GitHub Pages, data demo, mulai data riil, serta cara update (bagian *Update ke v1.2* dan bagian 0). Token desain, animasi, dan `animateValue()` dijelaskan di bagian 19.
-
-## Halaman
-
-| Berkas | Fungsi |
-|---|---|
-| `index.html` | Aplikasi utama (login PIN, Owner & Kasir) |
-| `verify.html` | Verifikasi publik dokumen ber-QR (tanpa login) |
+Lihat [PANDUAN-INSTALASI.md](PANDUAN-INSTALASI.md) (update dari v1.x, login Google, instalasi baru) dan [CHANGELOG.md](CHANGELOG.md).
 
 ## Update
-
 ```bash
-git add .
+git add -A
 git commit -m "Deskripsi perubahan"
 git push
 ```
-Tunggu 1–2 menit, lalu tekan Ctrl+Shift+R. Jangan menimpa `js/config.js` saat menyalin berkas versi baru.

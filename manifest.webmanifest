@@ -1,7 +1,7 @@
 {
   "name": "Minuman Rempah Pelaut",
   "short_name": "Rempah Pelaut",
-  "description": "Kasir POS, pembukuan kas, stok, aset, dan dokumen resmi lapak Minuman Rempah Pelaut.",
+  "description": "Pencatatan penjualan harian, biaya, belanja, pesanan acara, dan laba-rugi Minuman Rempah Pelaut.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",

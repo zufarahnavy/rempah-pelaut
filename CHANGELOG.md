@@ -1,5 +1,50 @@
 # Catatan perubahan
 
+## 2.0.0 — Desember 2026
+
+Aplikasi diubah dari "kasir POS real-time" menjadi **aplikasi pencatatan**: belanja bahan, biaya operasional, dan hasil penjualan harian (dicatat dari buku, biasanya keesokan harinya) sampai ketemu **laba-rugi bulanan**. Backend dan frontend sama-sama berubah.
+
+### Masuk & peran
+- Dua cara masuk yang diatur Superadmin: **username + PIN** dan/atau **akun Google (OAuth 2.0)**. Boleh aktif keduanya, minimal satu.
+- Masuk dengan Google hanya untuk email yang didaftarkan di Pengguna & PIN. Token Google diperiksa di server; Client ID disimpan di Script Properties.
+- Superadmin mengatur PIN semua pengguna, termasuk PIN-nya sendiri.
+- Peran baru: **Superadmin**, **Admin**, **Staff**. Sebutan "kasir" dan "owner" dihapus. Owner lama → Superadmin, Kasir lama → Staff. Username dibuat otomatis dari nama.
+- Hak Admin diatur Superadmin: halaman yang boleh dibuka + aturan (lihat data keuangan rahasia, koreksi tanggal terkunci, bebas batas pencatatan, ubah data orang lain, dll.).
+- Staff murni input: Catat penjualan, Biaya operasional, Preview & closing. Tidak melihat saldo kas, rekap, grafik, atau data keuangan lain (dijaga di server).
+- Fungsi darurat `daruratAktifkanLoginPin()` bila Superadmin terkunci karena login Google bermasalah.
+
+### Pencatatan harian
+- **Catat penjualan** = satu rekap per tanggal: jumlah cup per menu × jenis pesanan, tips, rincian pembayaran (metode pertama = sisa otomatis), catatan.
+- Dua tampilan: **Kartu** (ketuk +/−) dan **Spreadsheet** opsional (ketik angka, Enter turun, Tab/panah pindah kolom). Draf tersimpan otomatis di perangkat.
+- Tanggal bebas dipilih (Hari ini / Kemarin / tanggal lain). **Batas pencatatan** diatur Superadmin: saklar + jumlah hari ke belakang.
+- Alur: catat penjualan & biaya → **Preview & closing** → **Closing & Kunci Penjualan**. Closing tetap berurutan tanggal.
+- Transaksi POS versi lama pada satu tanggal otomatis digabung menjadi satu rekap saat disimpan ulang.
+- **Kalender jualan**: tandai hari libur (wajib keterangan), ringkasan hari jualan / libur / belum dicatat per bulan, unduh PDF.
+- Superadmin mengatur kategori biaya operasional dan tombol cepat, serta menampilkan/menyembunyikan isian & pilihan Metode Bayar dan Jenis Pesanan.
+
+### Belanja, aset, pesanan acara
+- **Belanja bahan & alat** tanpa tanda tangan: isi nota → preview (ubah/tambah/kurangi) → simpan → PDF nota (A5). Daftar belanja per hari.
+- Belanja **alat** otomatis masuk **Aset inventaris** dan tidak mengurangi laba. Pilihan "belanja alat mengurangi saldo kas" (bawaan: ya).
+- **Pesanan acara** (wedding/event): paket harga (Package 1 Rp1.500.000, Package 2 Rp2.500.000 dari price list), item lain, biaya tambahan, DP %, request varian opsional.
+- **Invoice** (A4) dan **kwitansi** (A4 mendatar) bergaya navy–emas–krem seperti contoh, nomor otomatis `INV/MRP/001/2026` dan `KWT/MRP/001/2026` (urut per tahun), terbilang otomatis. Satu kwitansi per pembayaran (DP / cicilan / pelunasan).
+- Pemasukan acara masuk buku kas pada **tanggal uang diterima**.
+
+### Keuangan
+- Rekap kas harian + **laba-rugi bulanan per tahun** (unduh PDF/Excel).
+- Laba = (penjualan + tips + pembayaran acara) − biaya operasional − belanja bahan. Belanja alat = aset.
+- Rantai saldo kini ikut menghitung tanggal tanpa closing (mis. hari yang hanya ada belanja).
+- Analitik: **jam ramai dihapus**; ditambah hari jualan vs libur.
+
+### Dihapus
+- Stok bahan & stok opname, dokumen resmi ber-QR (Doc Engine), halaman verifikasi, PIN tanda tangan.
+- Data lama di sheet `Master_Stok`, `Log_Stok_Opname`, dan sheet dokumen tidak dihapus; tidak dipakai lagi.
+
+### Teknis
+- Kolom spreadsheet `Kasir` diganti nama menjadi `Dicatat_Oleh` (isi tidak berubah) oleh `perbaruiSkema()`.
+- Sheet baru: `Hari_Libur`, `Paket_Acara`, `Pesanan_Acara`, `Pembayaran_Acara`. Kolom baru di penjualan, belanja, aset, rekap, pengguna.
+- PDF dibuat di browser (jsPDF lokal, dimuat saat perangkat menganggur): invoice ±20 ms.
+- Penyegaran data di latar tidak lagi mengganggu isian yang sedang diketik.
+
 ## 1.2.0 — 24 November 2026
 
 **Hanya frontend.** Backend tetap 1.1.0 (tidak perlu mengganti berkas `.gs`, menjalankan `perbaruiSkema`, atau deploy ulang). Logika bisnis, rumus kas, struktur data, variabel state, dan sinkronisasi ke Apps Script tidak diubah.
