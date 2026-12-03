@@ -35,7 +35,7 @@ Pages.acara = {
           <div class="row wrap gap-8 mb-12"><div class="chips scroll grow" id="flt">${Object.keys(F).map((k) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}">${F[k][0]}${k !== 'batal' ? ` <span class="n">(${data.rows.filter(F[k][1]).length})</span>` : ''}</button>`).join('')}</div><div class="search" style="min-width:220px">${ic('search')}<input class="input" id="cari" placeholder="Cari customer, acara, invoice…" value="${esc(cari)}"></div></div>
           ${filter === 'batal' && !batalRows ? '<div class="skel h-120"></div>' : rows.length ? `<div class="acara-list">${rows.map((a) => `<button class="acara-card ${a.batal ? 'batal' : ''}" data-id="${esc(a.id)}">
               <div class="ac-tgl"><b>${tgl(a.tanggalAcara, 'd')}</b><span>${tgl(a.tanggalAcara, 'MMM yyyy')}</span><em>${a.batal ? 'Batal' : hitungMundur(a.tanggalAcara)}</em></div>
-              <div class="grow" style="min-width:0"><div class="row gap-8 wrap"><b class="truncate">${esc(a.customer)}</b>${badgeStatus(a.status)}</div><div class="small muted truncate">${esc(a.namaAcara)} · ${esc(a.lokasi || 'Lokasi belum diisi')}</div>
+              <div class="grow" style="min-width:0"><div class="row gap-8 wrap"><b class="truncate">${esc(a.customer)}</b>${badgeStatus(a.status)}${liniDari(a.lini) === LINI_ICE ? badgeLini(a.lini, true) : ''}</div><div class="small muted truncate">${esc(a.namaAcara)} · ${esc(a.lokasi || 'Lokasi belum diisi')}</div>
                 <div class="xs muted mt-4">${esc(a.noInvoice)} · ${esc(a.items.map((i) => i.nama + (i.qty > 1 ? ' ×' + i.qty : '')).join(', '))}</div>
                 <div class="meter s mt-8 ${a.status === 'LUNAS' ? 'success' : ''}"><i data-w="${a.total ? Math.min(100, a.dibayar / a.total * 100) : 0}"></i></div></div>
               <div class="r"><b class="tnum">${rp(a.total)}</b><div class="xs ${a.sisa ? 'warn' : 'ok'}">${a.sisa ? 'sisa ' + rp(a.sisa) : 'lunas'}</div></div></button>`).join('')}</div>` : kosongHTML(filter === 'aktif' ? 'Belum ada acara mendatang. Tekan "Pesanan baru" untuk mencatat pesanan wedding / event.' : 'Tidak ada pesanan pada filter ini.', 'gift')}
@@ -58,7 +58,7 @@ Pages.acara = {
           <div class="stack">
             <div class="card"><div class="card-head"><div><div class="row gap-8 wrap"><h2>${esc(a.customer)}</h2>${badgeStatus(a.status)}</div><div class="sub">${esc(a.noInvoice)} · dibuat ${esc(a.oleh)} ${esc(relatif(a.dibuat))}${a.diubah ? ' · diubah ' + esc(a.diubahOleh) : ''}</div></div>
               ${boleh.ubah(a) ? `<button class="btn sm" data-ubah="${esc(a.id)}">${ic('edit', 'sm')}Ubah</button>` : ''}</div>
-              <div class="grid g-2 info-grid">${[['Nama acara', a.namaAcara, 'gift'], ['Tanggal acara', tgl(a.tanggalAcara, 'EEEE, d MMMM yyyy') + (a.batal ? '' : ' · ' + hitungMundur(a.tanggalAcara)), 'calendar'], ['Lokasi', a.lokasi || '—', 'pin'], ['No. HP / WA', a.noHp || '—', 'wa'], ['Tanggal invoice', tgl(a.tanggalInvoice, 'd MMM yyyy'), 'file'], ['Jatuh tempo pelunasan', a.jatuhTempo ? tgl(a.jatuhTempo, 'd MMM yyyy') : '—', 'alert']].map((x) => `<div class="li"><span class="icon-box s">${ic(x[2], 'sm')}</span><div class="grow"><div class="s">${x[0]}</div><div class="t">${esc(x[1])}</div></div></div>`).join('')}</div>
+              <div class="grid g-2 info-grid">${[['Nama acara', a.namaAcara, 'gift'], ['Tanggal acara', tgl(a.tanggalAcara, 'EEEE, d MMMM yyyy') + (a.batal ? '' : ' · ' + hitungMundur(a.tanggalAcara)), 'calendar'], ['Lokasi', a.lokasi || '—', 'pin'], ['No. HP / WA', a.noHp || '—', 'wa'], ['Tanggal invoice', tgl(a.tanggalInvoice, 'd MMM yyyy'), 'file'], ['Jatuh tempo pelunasan', a.jatuhTempo ? tgl(a.jatuhTempo, 'd MMM yyyy') : '—', 'alert'], ['Masuk pembukuan', liniDari(a.lini), 'book']].map((x) => `<div class="li"><span class="icon-box s">${ic(x[2], 'sm')}</span><div class="grow"><div class="s">${x[0]}</div><div class="t">${esc(x[1])}</div></div></div>`).join('')}</div>
               ${a.catatan ? `<p class="small muted mt-8">Catatan: ${esc(a.catatan)}</p>` : ''}</div>
             <div class="card"><h3>Rincian pesanan</h3>
               <div class="table-wrap mt-8"><table class="tbl compact"><thead><tr><th>Deskripsi</th><th class="c">Jumlah</th><th class="r">Harga</th><th class="r">Total</th></tr></thead><tbody>${a.items.map((i) => `<tr><td><b>${esc(i.nama)}</b>${pk[i.idPaket] && pk[i.idPaket].isi.length ? `<div class="xs muted">${esc(pk[i.idPaket].isi.join(' · '))}</div>` : ''}</td><td class="c">${i.qty}${i.idPaket ? ' paket' : ''}</td><td class="r tnum">${rp(i.harga)}</td><td class="r tnum strong">${rp(i.total)}</td></tr>`).join('')}</tbody></table></div>
@@ -83,7 +83,7 @@ Pages.acara = {
     /* ---------------- form pesanan ---------------- */
     const formPesanan = (lama) => {
       const o = (Store.opsi || {}).acara || {}, varianOn = o.varianAktif !== false;
-      const f = lama ? JSON.parse(JSON.stringify(lama)) : { customer: '', noHp: '', namaAcara: 'Wedding / Pernikahan', tanggalAcara: addDays(hariIni(), 14), lokasi: '', tanggalInvoice: hariIni(), jatuhTempo: '', items: [], biayaTambahan: 0, ketBiayaTambahan: '', dpPersen: o.dpPersen === undefined ? 60 : o.dpPersen, varian: [], catatan: '' };
+      const f = lama ? JSON.parse(JSON.stringify(lama)) : { lini: LINI_SEDUH, customer: '', noHp: '', namaAcara: 'Wedding / Pernikahan', tanggalAcara: addDays(hariIni(), 14), lokasi: '', tanggalInvoice: hariIni(), jatuhTempo: '', items: [], biayaTambahan: 0, ketBiayaTambahan: '', dpPersen: o.dpPersen === undefined ? 60 : o.dpPersen, varian: [], catatan: '' };
       const qPaket = {}; f.items.filter((i) => i.idPaket).forEach((i) => { qPaket[i.idPaket] = i.qty; });
       const hargaPaket = {}; f.items.filter((i) => i.idPaket).forEach((i) => { hargaPaket[i.idPaket] = i.harga; });
       let lain = f.items.filter((i) => !i.idPaket).map((i) => ({ nama: i.nama, qty: i.qty, harga: i.harga }));
@@ -98,6 +98,7 @@ Pages.acara = {
             <div class="field"><label>Nama acara <span class="hint">wajib</span></label><input class="input" id="f-acara" list="dl-acara" value="${esc(f.namaAcara)}"><datalist id="dl-acara"><option value="Wedding / Pernikahan"><option value="Lamaran"><option value="Aqiqah"><option value="Ulang Tahun"><option value="Event Kantor"><option value="Wisuda"></datalist></div>
             <div class="field"><label>Tanggal acara <span class="hint">wajib</span></label><input class="input" type="date" id="f-tgl" value="${esc(f.tanggalAcara)}"></div>
             <div class="field span-2"><label>Lokasi acara</label><input class="input" id="f-lok" value="${esc(f.lokasi)}" placeholder="mis. Gedung Aula Paraduta Kodim Berau"></div>
+            <div class="field span-2"><label>Masuk pembukuan</label><div class="pill-pilih" role="radiogroup" aria-label="Masuk pembukuan">${[LINI_SEDUH, LINI_ICE].map((l) => `<label><input type="radio" name="f-lini" value="${l}" ${l === liniDari(f.lini) ? 'checked' : ''}><span><i class="lini-dot ${l === LINI_ICE ? 'ice' : ''}"></i>${l}</span></label>`).join('')}</div><div class="xs muted mt-4">DP & pelunasan pesanan ini masuk ke kas lini yang dipilih (pada tanggal uang diterima).</div></div>
             <div class="field"><label>Tanggal invoice</label><input class="input" type="date" id="f-tinv" value="${esc(f.tanggalInvoice)}" max="${hariIni()}"></div>
             <div class="field"><label>Jatuh tempo pelunasan <span class="hint" id="tempo-hint"></span></label><input class="input" type="date" id="f-tempo" value="${esc(f.jatuhTempo)}"></div>
           </div>
@@ -140,7 +141,8 @@ Pages.acara = {
       $('#lain', M).innerHTML = lainHTML(); const vEl = $('#varian', M); if (vEl) vEl.innerHTML = varianHTML(); segar();
       const dataKirim = () => {
         const k = kumpulkan();
-        return { id: lama ? lama.id : '', customer: $('#f-cust', M).value.trim(), noHp: $('#f-hp', M).value.trim(), namaAcara: $('#f-acara', M).value.trim(), tanggalAcara: $('#f-tgl', M).value, lokasi: $('#f-lok', M).value.trim(), tanggalInvoice: $('#f-tinv', M).value || hariIni(), jatuhTempo: $('#f-tempo', M).value,
+        const lr = $('[name=f-lini]:checked', M);
+        return { id: lama ? lama.id : '', lini: lr ? lr.value : LINI_SEDUH, customer: $('#f-cust', M).value.trim(), noHp: $('#f-hp', M).value.trim(), namaAcara: $('#f-acara', M).value.trim(), tanggalAcara: $('#f-tgl', M).value, lokasi: $('#f-lok', M).value.trim(), tanggalInvoice: $('#f-tinv', M).value || hariIni(), jatuhTempo: $('#f-tempo', M).value,
           items: k.items.map((i) => ({ idPaket: i.idPaket, nama: i.nama, qty: i.qty, harga: i.harga })), biayaTambahan: k.biaya, ketBiayaTambahan: $('#f-ketb', M).value.trim(), dpPersen: k.dp,
           varian: varian.filter((v) => v.nama && num(v.qty) > 0).map((v) => ({ idMenu: ((Store.menu || []).find((mn) => mn.nama === v.nama) || {}).id || '', nama: v.nama, qty: num(v.qty) })), catatan: $('#f-cat', M).value.trim(), _k: k };
       };

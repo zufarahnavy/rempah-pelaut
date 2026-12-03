@@ -135,9 +135,14 @@ const Topline = {
 };
 
 /* ---------------- API ---------------- */
-const VERSI_APP = '2.0.0';
+const VERSI_APP = '2.1.0';
 /* Tampilan v2.0 membutuhkan server v2.0 (Kode.gs + Setup.gs versi 2, lalu perbaruiSkema()). */
-const VERSI_API_MIN = '2.0';
+const VERSI_API_MIN = '2.1';
+/* Dua buku kas (v2.1) */
+const LINI_SEDUH = 'Seduh Hangat', LINI_ICE = 'Varian Ice';
+const liniDari = (v) => (String(v || '').trim() === LINI_ICE ? LINI_ICE : LINI_SEDUH);
+const liniKode = (v) => (liniDari(v) === LINI_ICE ? 'ice' : 'seduh');
+const badgeLini = (v, pendek) => { const l = liniDari(v); return `<span class="badge ${liniKode(l)} plain"><i class="lini-dot ${l === LINI_ICE ? 'ice' : ''}"></i>${pendek ? (l === LINI_ICE ? 'Ice' : 'Seduh') : l}</span>`; };
 function serverCocok(sv) {
   if (!sv) return true;
   const a = String(sv).split('.').map(Number), b = VERSI_API_MIN.split('.').map(Number);
@@ -506,23 +511,29 @@ async function batalkanData(items, opt = {}) {
 /* ---------------- Tema dinamis (warna, font, sudut) ---------------- */
 const FONT_URL = { 'Playfair Display': 'Playfair+Display:wght@500;600;700', Lora: 'Lora:wght@500;600;700', 'DM Serif Display': 'DM+Serif+Display', Merriweather: 'Merriweather:wght@400;700', 'Cormorant Garamond': 'Cormorant+Garamond:wght@500;600;700', Fraunces: 'Fraunces:wght@500;600;700', Poppins: 'Poppins:wght@400;500;600;700', Inter: 'Inter:wght@400;500;600;700', 'Plus Jakarta Sans': 'Plus+Jakarta+Sans:wght@400;500;600;700;800', Nunito: 'Nunito:wght@400;600;700;800', 'DM Sans': 'DM+Sans:wght@400;500;600;700', Manrope: 'Manrope:wght@400;500;600;700;800', Lato: 'Lato:wght@400;700;900', 'Source Sans 3': 'Source+Sans+3:wght@400;600;700' };
 const FONT_SERIF = ['Playfair Display', 'Lora', 'DM Serif Display', 'Merriweather', 'Cormorant Garamond', 'Fraunces'];
-/* Tema bawaan v1.2 "Clean SaaS · hijau rempah". */
-const TEMA_BAWAAN = { primary: '#059669', primaryHover: '#047857', secondary: '#0F172A', bg: '#F8FAFC', card: '#FFFFFF', text: '#0F172A', muted: '#64748B', border: '#E2E8F0', success: '#16A34A', danger: '#DC2626', warning: '#D97706', radius: 16, gaya: 2 };
-/* Tema bawaan versi lama yang tersimpan di Sheets diganti tampilan v1.2.
-   Tema yang sengaja diubah Superadmin (atau disimpan dari v1.2, bertanda gaya:2) tidak disentuh. */
+/* Tema bawaan v2.1 = warna merek resmi (emas rempah & navy maritim). Sama dengan :root di css/style.css
+   dan skrip tema di <head> index.html. */
+const TEMA_BAWAAN = { primary: '#B87D3B', primaryHover: '#9A6429', secondary: '#0F1E2E', bg: '#FBF6EB', card: '#FFFDF8', text: '#0F1E2E', muted: '#6B5B45', border: '#E6D5B8', success: '#2D5A37', danger: '#B91C1C', warning: '#C97A16', radius: 14, gaya: 3 };
+/* Tema tersimpan SELALU dipakai apa adanya (kunci yang belum ada dilengkapi dari tema bawaan).
+   Hanya tema krem bawaan v1.0/v1.1 (tanpa tanda "gaya") yang diganti — sama dengan migrasiTema_() di server. */
 function temaEfektif(t) {
   const lama = [['#B8862D', '#F5EBD7'], ['#A8782A', '#F5F3EF'], ['#A8782A', '#F6F1E7']];
   if (!t || !t.primary) return Object.assign({}, TEMA_BAWAAN);
   if (!t.gaya && lama.some((x) => String(t.primary).toUpperCase() === x[0] && String(t.bg || '').toUpperCase() === x[1])) return Object.assign({}, TEMA_BAWAAN);
-  return t;
+  return Object.assign({}, TEMA_BAWAAN, t);
 }
+/* Warna teks di atas warna aksen: putih bila kontras ≥ 4,5:1, selain itu warna teks gelap tema */
+function luminan(hex) { const m = String(hex || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return 0; const f = (v) => { v = parseInt(v, 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(m[1]) + .7152 * f(m[2]) + .0722 * f(m[3]); }
+function teksDiAtas(bg, gelap) { const L = luminan(bg); return (1.05 / (L + .05)) >= 4.5 ? '#FFFFFF' : (gelap || '#0F1E2E'); }
 function terapkanTema(app) {
   if (!app) return;
   const t = temaEfektif(app.tema), r = document.documentElement.style;
   const peta = { primary: '--c-primary', primaryHover: '--c-primary-h', secondary: '--c-secondary', bg: '--c-bg', card: '--c-card', text: '--c-text', muted: '--c-muted', border: '--c-border', success: '--c-success', danger: '--c-danger', warning: '--c-warning' };
   Object.keys(peta).forEach((k) => { if (t[k]) r.setProperty(peta[k], t[k]); });
   if (t.primary) r.setProperty('--s1', t.primary);
-  const rad = Math.max(6, Math.min(20, num(t.radius) || 16));
+  const onPrimary = teksDiAtas(t.primary, t.text); r.setProperty('--c-on-primary', onPrimary);
+  r.background = t.bg;
+  const rad = Math.max(6, Math.min(20, num(t.radius) || 14));
   r.setProperty('--radius', rad + 'px'); r.setProperty('--radius-md', Math.round(rad * .75) + 'px'); r.setProperty('--radius-sm', Math.max(4, Math.round(rad * .625)) + 'px'); r.setProperty('--radius-xs', Math.max(3, Math.round(rad * .375)) + 'px'); r.setProperty('--radius-lg', (rad + 4) + 'px');
   let fh = app.fontJudul || 'Plus Jakarta Sans', fb = app.fontIsi || 'Plus Jakarta Sans';
   if (fh === 'Playfair Display' && fb === 'Inter') { fh = 'Plus Jakarta Sans'; fb = 'Plus Jakarta Sans'; }   // pasangan font bawaan v1.0
@@ -533,9 +544,10 @@ function terapkanTema(app) {
   if (link.href !== href) link.href = href;
   const meta = $('meta[name=theme-color]'); if (meta && t.bg) meta.content = t.bg;
   if (app.nama) document.title = app.nama;
-  try { localStorage.setItem('rp:tema', JSON.stringify({ tema: t, fontJudul: fh, fontIsi: fb, nama: app.nama, logo: app.logo })); } catch (e) { }
+  try { localStorage.setItem('rp:tema', JSON.stringify({ tema: t, fontJudul: fh, fontIsi: fb, nama: app.nama, logo: app.logo, onPrimary, fontHead: r.getPropertyValue('--font-head'), fontBody: r.getPropertyValue('--font-body'), fontHref: href })); } catch (e) { }
 }
-(function temaAwal() { try { const s = JSON.parse(localStorage.getItem('rp:tema') || 'null'); if (s) terapkanTema(s); } catch (e) { } })();
+/* Tema sudah diterapkan sebelum first paint oleh skrip di <head> index.html; di sini hanya font & judul dilengkapi. */
+(function temaAwal() { try { const s = JSON.parse(localStorage.getItem('rp:tema') || 'null'); if (s && s.tema) terapkanTema(s); } catch (e) { } })();
 
 /* ---------------- Ekspor & PRATINJAU dokumen ---------------- */
 /* Pustaka PDF & Excel disimpan di situs sendiri (js/lib) → dimuat sekali, disimpan service worker, bisa offline.
@@ -551,40 +563,34 @@ const Lib = {
 const nilaiSel = (k, r) => (typeof k.f === 'function' ? k.f(r) : r[k.k]);
 const teksSel = (k, r) => { const v = nilaiSel(k, r); return k.t === 'rp' ? rp(v) : k.t === 'num' ? fmtDec(v) : k.t === 'tgl' ? tgl(v, 'dd/MM/yyyy') : String(v === undefined || v === null ? '' : v); };
 const hexRgb = (h, cad) => { const m = String(h || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : cad; };
-async function simpanExcel(nama, judul, kolom, baris, ringkasan) {
+/* Laporan bisa berupa satu tabel, atau beberapa BAGIAN yang disusun vertikal (opsi.bagian):
+   [{ judul, sub, warna: 'emas'|'ice'|'navy', kolom, baris, ringkasan }] — mis. Seduh Hangat (atas), Varian Ice (bawah), Gabungan (paling bawah). */
+const bagianLaporan = (judul, kolom, baris, ringkasan, opsi = {}) => (opsi.bagian && opsi.bagian.length ? opsi.bagian : [{ judul: '', kolom, baris, ringkasan: null }]);
+async function simpanExcel(nama, judul, kolom, baris, ringkasan, opsi = {}) {
   await Lib.xlsx();
-  const head = kolom.map((k) => k.l);
-  const data = baris.map((r) => kolom.map((k) => { const v = nilaiSel(k, r); return k.t === 'rp' || k.t === 'num' ? num(v) : v === undefined || v === null ? '' : String(v); }));
-  const aoa = [[judul], [Store.app ? Store.app.nama + ' — ' + Store.app.lokasi : ''], ['Diunduh ' + tgl(hariIni(), 'd MMMM yyyy') + ' ' + jamKini() + ' WITA'], [], head].concat(data);
+  const bagian = bagianLaporan(judul, kolom, baris, ringkasan, opsi);
+  const aoa = [[judul], [Store.app ? Store.app.nama + ' — ' + (Store.app.lokasi || '') : ''], ['Diunduh ' + tgl(hariIni(), 'd MMMM yyyy') + ' ' + jamKini() + ' ' + ((Store.app || {}).zona || 'WITA')], []];
+  const formatRp = []; let lebar = [];
+  bagian.forEach((b, bi) => {
+    if (b.judul) aoa.push([b.judul.toUpperCase() + (b.sub ? ' — ' + b.sub : '')]);
+    aoa.push(b.kolom.map((k) => k.l));
+    const awal = aoa.length;
+    b.baris.forEach((r) => aoa.push(r._judul ? [r._judul] : b.kolom.map((k) => { const v = nilaiSel(k, r); return k.t === 'rp' || k.t === 'num' ? num(v) : v === undefined || v === null ? '' : String(v); })));
+    b.kolom.forEach((k, ci) => { if (k.t === 'rp') for (let ri = awal; ri < aoa.length; ri++) formatRp.push([ri, ci]); lebar[ci] = Math.max(lebar[ci] || 10, Math.min(40, k.l.length + 2)); });
+    if (b.ringkasan && b.ringkasan.length) b.ringkasan.forEach((r) => aoa.push(r));
+    if (bi < bagian.length - 1) aoa.push([]);
+  });
   if (ringkasan && ringkasan.length) { aoa.push([]); ringkasan.forEach((r) => aoa.push(r)); }
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = kolom.map((k, ci) => ({ wch: Math.min(40, Math.max(10, k.l.length + 2, ...data.slice(0, 200).map((r) => String(r[ci]).length + 2))) }));
-  kolom.forEach((k, ci) => { if (k.t === 'rp') for (let ri = 5; ri < 5 + data.length; ri++) { const ref = XLSX.utils.encode_cell({ r: ri, c: ci }); if (ws[ref]) ws[ref].z = '"Rp" #,##0'; } });
+  aoa.forEach((r) => r.forEach((v, ci) => { lebar[ci] = Math.min(40, Math.max(lebar[ci] || 10, String(v).length + 2)); }));
+  ws['!cols'] = lebar.map((w) => ({ wch: w }));
+  formatRp.forEach(([ri, ci]) => { const ref = XLSX.utils.encode_cell({ r: ri, c: ci }); if (ws[ref] && typeof ws[ref].v === 'number') ws[ref].z = '"Rp" #,##0'; });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, judul.slice(0, 28).replace(/[\\/?*[\]:]/g, ' '));
   XLSX.writeFile(wb, nama + '.xlsx');
 }
+/* PDF laporan memakai kop & gaya dokumen merek (js/dokumen.js) */
 async function buatPDF(judul, kolom, baris, ringkasan, opsi = {}) {
-  await Lib.pdf();
-  const cs = getComputedStyle(document.documentElement);
-  const emas = hexRgb(cs.getPropertyValue('--c-primary').trim(), [168, 120, 42]), kayu = hexRgb(cs.getPropertyValue('--c-secondary').trim(), [91, 62, 38]);
-  const doc = new window.jspdf.jsPDF({ orientation: opsi.landscape || kolom.length > 6 ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth();
-  doc.setTextColor(42, 33, 24); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(Store.app ? Store.app.nama : 'Minuman Rempah Pelaut', 36, 40);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(119, 107, 92); doc.text(Store.app ? Store.app.lokasi || '' : '', 36, 54);
-  doc.setDrawColor(emas[0], emas[1], emas[2]); doc.setLineWidth(1.2); doc.line(36, 64, W - 36, 64);
-  doc.setTextColor(42, 33, 24); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(judul, 36, 86);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(119, 107, 92); doc.text('Dibuat ' + tgl(hariIni(), 'd MMMM yyyy') + ' ' + jamKini() + ' WITA oleh ' + (Store.me ? Store.me.nama : ''), 36, 100);
-  doc.autoTable({
-    startY: 110, head: [kolom.map((k) => k.l)], body: baris.map((r) => kolom.map((k) => teksSel(k, r))),
-    styles: { fontSize: 8, cellPadding: 4, textColor: [42, 33, 24], lineColor: [230, 221, 204], lineWidth: .4 }, headStyles: { fillColor: kayu, textColor: 255, fontStyle: 'bold' },
-    alternateRowStyles: { fillColor: [250, 247, 241] }, columnStyles: Object.fromEntries(kolom.map((k, i) => [i, k.t === 'rp' || k.t === 'num' ? { halign: 'right' } : {}])),
-    margin: { left: 36, right: 36 }, didDrawPage: () => { doc.setFontSize(8); doc.setTextColor(150); doc.text('Halaman ' + doc.internal.getNumberOfPages(), W - 90, doc.internal.pageSize.getHeight() - 18); }
-  });
-  if (ringkasan && ringkasan.length) {
-    let y = doc.lastAutoTable.finalY + 18; doc.setFontSize(9.5); doc.setTextColor(42, 33, 24);
-    ringkasan.forEach((r) => { if (y > doc.internal.pageSize.getHeight() - 40) { doc.addPage(); y = 50; } doc.setFont('helvetica', 'bold'); doc.text(String(r[0]), 36, y); doc.setFont('helvetica', 'normal'); doc.text(String(r[1]), W - 36, y, { align: 'right' }); y += 15; });
-  }
-  return doc;
+  return Dok.laporan(judul, bagianLaporan(judul, kolom, baris, ringkasan, opsi), ringkasan, opsi);
 }
 const b64Blob = (b64, mime) => { const bin = atob(b64), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], { type: mime }); };
 const pdfInline = () => navigator.pdfViewerEnabled !== false && innerWidth > 768;
@@ -602,22 +608,24 @@ const Pratinjau = {
     $('[data-ct]', m.el).onclick = () => { try { doc.autoPrint(); } catch (e) { } window.open(URL.createObjectURL(doc.output('blob')), '_blank'); };
     return m;
   },
-  tabelHTML(judul, kolom, baris, ringkasan, maks = 300) {
-    const isi = baris.slice(0, maks).map((r) => `<tr>${kolom.map((k) => `<td class="${k.t === 'rp' || k.t === 'num' ? 'r' : ''}">${esc(teksSel(k, r))}</td>`).join('')}</tr>`).join('');
-    return `<div class="pv-sheet"><h3>${esc(judul)}</h3><div class="meta">${esc(Store.app ? Store.app.nama + ' · ' + (Store.app.lokasi || '') : '')}</div><div class="table-wrap"><table><thead><tr>${kolom.map((k) => `<th class="${k.t === 'rp' || k.t === 'num' ? 'r' : ''}">${esc(k.l)}</th>`).join('')}</tr></thead><tbody>${isi || `<tr><td colspan="${kolom.length}">Tidak ada data pada rentang ini.</td></tr>`}</tbody></table></div>${baris.length > maks ? `<p class="pv-note">Menampilkan ${maks} dari ${fmtNum(baris.length)} baris. Berkas unduhan memuat semua baris.</p>` : ''}${ringkasan && ringkasan.length ? `<div class="ring">${ringkasan.map((r) => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>` : ''}</div>`;
+  tabelHTML(judul, kolom, baris, ringkasan, maks = 300, opsi = {}) {
+    const satu = (kol, bar) => { const isi = bar.slice(0, maks).map((r) => r._judul ? `<tr><td colspan="${kol.length}" class="strong">${esc(r._judul)}</td></tr>` : `<tr>${kol.map((k) => `<td class="${k.t === 'rp' || k.t === 'num' ? 'r' : ''}">${esc(teksSel(k, r))}</td>`).join('')}</tr>`).join(''); return `<div class="table-wrap"><table><thead><tr>${kol.map((k) => `<th class="${k.t === 'rp' || k.t === 'num' ? 'r' : ''}">${esc(k.l)}</th>`).join('')}</tr></thead><tbody>${isi || `<tr><td colspan="${kol.length}">Tidak ada data pada rentang ini.</td></tr>`}</tbody></table></div>${bar.length > maks ? `<p class="pv-note">Menampilkan ${maks} dari ${fmtNum(bar.length)} baris. Berkas unduhan memuat semua baris.</p>` : ''}`; };
+    const ring = (R) => (R && R.length ? `<div class="ring">${R.map((r) => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>` : '');
+    const bagian = bagianLaporan(judul, kolom, baris, ringkasan, opsi);
+    return `<div class="pv-sheet"><h3>${esc(judul)}</h3><div class="meta">${esc(Store.app ? Store.app.nama + ' · ' + (Store.app.lokasi || '') : '')}</div>${bagian.map((b) => `${b.judul ? `<div class="pv-bagian ${b.warna || ''}"><b>${esc(b.judul)}</b>${b.sub ? ` <span class="xs muted">${esc(b.sub)}</span>` : ''}</div>` : ''}${satu(b.kolom, b.baris)}${ring(b.ringkasan)}`).join('')}${ring(ringkasan)}</div>`;
   },
   /* Laporan tabel: pratinjau tabel / PDF lalu unduh Excel atau PDF */
   laporan({ nama, judul, kolom, baris, ringkasan, opsi = {}, awal = 'tabel' }) {
     let url = null, mode = pdfInline() ? awal : 'tabel';
     const m = Modal.open({
-      title: 'Pratinjau dokumen', sub: esc(judul) + ' · ' + fmtNum(baris.length) + ' baris', size: 'xl',
+      title: 'Pratinjau dokumen', sub: esc(judul) + ' · ' + fmtNum(opsi.bagian ? opsi.bagian.reduce((a, b) => a + b.baris.length, 0) : baris.length) + ' baris', size: 'xl',
       body: `${pdfInline() ? `<div class="mb-12">${segHTML([{ v: 'tabel', l: 'Tabel' }, { v: 'pdf', l: 'Tampilan PDF' }], mode, 'mini')}</div>` : ''}<div id="pv"></div>`,
       foot: `<button class="btn" data-pv="cetak">${ic('printer', 'sm')}Cetak</button><button class="btn" data-pv="xls">${ic('download', 'sm')}Unduh Excel</button><button class="btn primary" data-pv="pdf">${ic('download', 'sm')}Unduh PDF</button>`,
       onClose: () => { if (url) URL.revokeObjectURL(url); }
     });
     const pv = $('#pv', m.el);
     const tampil = async () => {
-      if (mode === 'tabel') { pv.innerHTML = this.tabelHTML(judul, kolom, baris, ringkasan); return; }
+      if (mode === 'tabel') { pv.innerHTML = this.tabelHTML(judul, kolom, baris, ringkasan, 300, opsi); return; }
       pv.innerHTML = '<div class="skel h-200"></div>';
       try { if (!url) { const doc = await buatPDF(judul, kolom, baris, ringkasan, opsi); url = URL.createObjectURL(doc.output('blob')); } pv.innerHTML = `<iframe class="pv-frame" src="${url}#toolbar=0&view=FitH" title="Pratinjau PDF"></iframe>`; }
       catch (e) { pv.innerHTML = `<div class="notice danger">${ic('alert')}<div>${esc(e.message)}</div></div>`; }
@@ -628,7 +636,7 @@ const Pratinjau = {
       const b = e.target.closest('[data-pv]'); if (!b) return;
       b.classList.add('busy');
       try {
-        if (b.dataset.pv === 'xls') { await simpanExcel(nama, judul, kolom, baris, ringkasan); toast(nama + '.xlsx diunduh.', 'success'); }
+        if (b.dataset.pv === 'xls') { await simpanExcel(nama, judul, kolom, baris, ringkasan, opsi); toast(nama + '.xlsx diunduh.', 'success'); }
         if (b.dataset.pv === 'pdf') { const doc = await buatPDF(judul, kolom, baris, ringkasan, opsi); doc.save(nama + '.pdf'); toast(nama + '.pdf diunduh.', 'success'); }
         if (b.dataset.pv === 'cetak') { const doc = await buatPDF(judul, kolom, baris, ringkasan, opsi); doc.autoPrint(); window.open(URL.createObjectURL(doc.output('blob')), '_blank'); }
       } catch (er) { toast(er.message, 'error'); } finally { b.classList.remove('busy'); }
@@ -656,7 +664,7 @@ const Pratinjau = {
   }
 };
 /* Semua tombol unduh laporan melewati pratinjau terlebih dahulu */
-function unduhExcel(nama, judul, kolom, baris, ringkasan) { return Pratinjau.laporan({ nama, judul, kolom, baris, ringkasan, awal: 'tabel' }); }
+function unduhExcel(nama, judul, kolom, baris, ringkasan, opsi = {}) { return Pratinjau.laporan({ nama, judul, kolom, baris, ringkasan, opsi, awal: 'tabel' }); }
 function unduhPDF(nama, judul, kolom, baris, ringkasan, opsi = {}) { return Pratinjau.laporan({ nama, judul, kolom, baris, ringkasan, opsi, awal: 'pdf' }); }
 function unduhBase64(nama, b64, mime = 'application/pdf') {
   const url = URL.createObjectURL(b64Blob(b64, mime)); const a = document.createElement('a'); a.href = url; a.download = nama; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);

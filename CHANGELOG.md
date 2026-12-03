@@ -1,5 +1,58 @@
 # Catatan perubahan
 
+## 2.1.0 — Desember 2026
+
+Backend **dan** frontend berubah. Wajib diganti bersamaan (backend dulu, lalu frontend). Data lama tidak dihapus; `perbaruiSkema()` menambahkan kolom & sheet baru.
+
+### Identitas brand
+- Logo resmi dipasang di halaman masuk, sidebar, layar pembuka, ikon aplikasi (PWA/favicon), dan kop semua PDF (invoice, kwitansi, nota belanja, laporan).
+- Palet brand: emas `#B87D3B` (hover `#9A6429`), navy `#0F1E2E`, latar krem `#FBF6EB`, kartu `#FFFDF8`, teks `#0F1E2E`, teks redup `#6B5B45`, garis `#E6D5B8`, sukses `#2D5A37`, bahaya `#B91C1C`, peringatan `#C97A16`. Teks di atas tombol emas memakai navy agar kontras.
+- Tagline **MENCARI REZEKI DENGAN HIDUP SEHAT** dan sub-tagline *Berlayar Menjelajah Rasa Hangatnya Rempah Nusantara* (bisa diubah di Pengaturan → Identitas).
+- **Tanpa kedip warna (FOUC)**: tema tersimpan dipasang oleh skrip kecil di `<head>` sebelum CSS & JS aplikasi jalan. Menyimpan tema langsung memperbarui perangkat ini dan memaksa perangkat lain memuat ulang pengaturan.
+
+### Menu & aset resmi
+- Master menu punya kolom **Lini**: Seduh Hangat / Varian Ice.
+- 14 menu resmi Seduh Hangat + **Rempah Request / Custom**. Menu lama (Rempah Asam Urat, Lemon Grass, Datang Bulan, Reluxest / Wellnest) dihapus dari daftar; riwayat penjualannya tetap terbaca di laporan.
+- 62 aset inventaris riil, total **Rp 15.199.929**.
+- Tombol **Pengaturan → Data & sistem → Sinkron data resmi** (pratinjau dulu, lalu pasang dengan PIN). Aman diulang, tidak dobel. Aset yang berasal dari nota belanja tidak disentuh.
+
+### Dua buku kas: Seduh Hangat & Varian Ice
+- Satu form input, dua buku kas, satu laporan. Penjualan dicatat per tab lini (cup Seduh, botol Ice). Biaya operasional, belanja bahan, dan pesanan acara memilih lini/kas.
+- Tips masuk Seduh Hangat. Pesanan acara memilih lini per pesanan.
+- Belanja: jenis **Bahan Seduh**, **Bahan Ice**, **Alat**. Alat memilih sumber dana: Kas Seduh, Kas Ice, atau **Dana Aset** (otomatis diajukan sebagai Pengeluaran Dana Aset).
+- Rekap kas, laba-rugi, dashboard, closing, dan laporan PDF/Excel tersusun vertikal: **Seduh Hangat di atas, Varian Ice di bawahnya, gabungan paling bawah**.
+
+### Tutup buku bulanan (baru)
+- Setelah bulan selesai dan semua tanggal aktif sudah di-closing, Superadmin menutup buku per bulan (wajib PIN).
+- Per lini: laba bersih = pemasukan − belanja bahan − biaya operasional − biaya tetap yang belum dicatat harian.
+- **Biaya tetap bulanan** (bawaan: Sewa Tempat Rp 500.000, Sewa Gerobak Rp 150.000 — Seduh Hangat) dengan centang *"Sudah dicatat di Biaya Operasional harian bulan ini?"* agar tidak terpotong dua kali.
+- **MOU per lini**: Dana Aset = % × laba bersih; sisanya dibagi Owner 1 (Mas Nizar, bawaan 60%) dan Owner 2 (Mas Pramudita Hegar, bawaan 40%).
+- **Petty cash** = sisa kas setelah biaya tetap, Dana Aset, dan gaji owner. Dihitung otomatis (tidak bisa diubah) dan menjadi **saldo awal bulan berikutnya**.
+- Saldo awal bulan manual hanya untuk bulan yang bulan sebelumnya tidak dibukukan di aplikasi (mis. awal pemakaian).
+- Pembatalan tutup buku: Superadmin + PIN + alasan, hanya bila bulan berikutnya belum ditutup.
+
+### Dana Aset (baru)
+- Saldo Dana Aset = pemasukan yang disetujui − pengeluaran & talangan yang disetujui.
+- Pemasukan otomatis dari tutup buku langsung sah. Pemasukan manual, Pengeluaran, dan **Talangan kas** wajib disetujui **2 owner berbeda**, masing-masing dengan PIN.
+- Talangan kas menambah Kas Seduh / Kas Ice pada tanggal disetujui penuh (bukan omset, bukan laba).
+- Pengeluaran tidak boleh melebihi saldo. Approver ditandai di Pengguna & PIN (maks. 2, bukan Staff).
+- Notifikasi lonceng untuk pengajuan yang menunggu persetujuan Anda.
+
+### Kunci ketat
+- Tanggal yang sudah di-closing dan bulan yang sudah tutup buku **tidak bisa diubah** (penjualan, biaya, belanja, pembayaran acara, pembatalan). Server menolak dengan kode `TERKUNCI`.
+- Membuka kunci tanggal: hanya Superadmin, wajib PIN + alasan, tercatat di Riwayat aktivitas. Fitur "Koreksi" v2.0 diganti alur ini.
+
+### Dokumen PDF baru
+- Satu huruf (Helvetica), kop rapi: logo kiri, label dokumen kanan dengan garis emas, pil status **LUNAS** (hijau) / **DP** (emas) / **BELUM LUNAS** (merah).
+- **Invoice A4**: kotak info, kepala tabel navy, zebra krem, ringkasan dua kolom, rekening, ketentuan, tanda tangan.
+- **Kwitansi**: kertas krem, bilah vertikal navy + emas, kotak terbilang, grid detail, kotak nominal navy.
+- **Nota belanja A5** dan **laporan** bergaya sama; laporan dua lini tersusun vertikal.
+
+### Teknis
+- Sheet baru: `Tutup_Buku_Bulanan`, `Saldo_Awal_Bulan`, `Mutasi_Dana_Aset`. Kolom baru per lini di penjualan, detail, biaya, belanja, acara, rekap, menu, dan pengguna (`Approver_Dana_Aset`). Skema hanya ditambah.
+- Cache server berversi menambah cakupan `dana`; setiap tulis membersihkan cache terkait.
+- Uji otomatis: 3 rangkaian uji backend + uji ujung-ke-ujung di Chrome (desktop & HP 360 px) — semua lulus.
+
 ## 2.0.0 — Desember 2026
 
 Aplikasi diubah dari "kasir POS real-time" menjadi **aplikasi pencatatan**: belanja bahan, biaya operasional, dan hasil penjualan harian (dicatat dari buku, biasanya keesokan harinya) sampai ketemu **laba-rugi bulanan**. Backend dan frontend sama-sama berubah.

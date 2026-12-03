@@ -15,7 +15,7 @@ const Store = {
   sup() { return !!(this.me && this.me.peran === 'SUPERADMIN'); },
   owner() { return this.sup(); },
   staff() { return !!(this.me && this.me.peran === 'STAFF'); },
-  bolehKoreksi() { return this.sup() || !!(this.aturan && this.aturan.koreksiTerkunci); },
+  bolehKoreksi() { return this.sup(); },                              // v2.1: tanggal terkunci hanya bisa dibuka Superadmin (PIN)
   bolehDataLain() { return this.sup() || !!(this.aturan && this.aturan.ubahDataLain); }
 };
 
@@ -31,7 +31,7 @@ const NAV = [
   { grp: 'Ringkasan', items: [{ k: 'beranda', l: 'Beranda', i: 'home' }, { k: 'dashboard', l: 'Dashboard keuangan', i: 'grid' }, { k: 'analitik', l: 'Analitik penjualan', i: 'chart' }] },
   { grp: 'Pencatatan harian', items: [{ k: 'penjualan', l: 'Catat penjualan', i: 'cup' }, { k: 'biaya', l: 'Biaya operasional', i: 'receipt' }, { k: 'closing', l: 'Preview & closing', i: 'lock' }, { k: 'kalender', l: 'Kalender jualan', i: 'calendar' }] },
   { grp: 'Belanja & acara', items: [{ k: 'belanja', l: 'Belanja bahan & alat', i: 'bag' }, { k: 'acara', l: 'Pesanan acara', i: 'gift' }, { k: 'aset', l: 'Aset inventaris', i: 'stall' }] },
-  { grp: 'Keuangan', items: [{ k: 'rekap', l: 'Rekap kas & laba-rugi', i: 'book' }, { k: 'laporan', l: 'Laporan & unduh', i: 'file' }] },
+  { grp: 'Keuangan', items: [{ k: 'rekap', l: 'Rekap kas & laba-rugi', i: 'book' }, { k: 'tutupbuku', l: 'Tutup buku bulanan', i: 'lock' }, { k: 'dana', l: 'Dana Aset', i: 'shield' }, { k: 'laporan', l: 'Laporan & unduh', i: 'file' }] },
   { grp: 'Administrasi', items: [{ k: 'menu', l: 'Master menu', i: 'list' }, { k: 'pengguna', l: 'Pengguna & PIN', i: 'users' }, { k: 'pengaturan', l: 'Pengaturan', i: 'settings' }] }
 ];
 const LABEL_BAWAH = { penjualan: 'Penjualan', biaya: 'Biaya', closing: 'Closing', dashboard: 'Dashboard', beranda: 'Beranda', belanja: 'Belanja', acara: 'Acara', kalender: 'Kalender', rekap: 'Rekap' };
@@ -157,9 +157,10 @@ const App = {
           <div class="row gap-8"><span class="badge ${Net.up ? 'success' : 'danger'}" id="net-badge">${Net.up ? 'Online' : 'Offline'}</span></div>
         </div>
         <div class="card login-card">
-          <div class="login-logo"><img src="${esc(app.logo || 'assets/logo.svg')}" alt="Logo" onerror="this.src='assets/logo.svg'"></div>
+          <div class="login-logo"><img src="${esc(app.logo || 'assets/logo-256.png')}" alt="Logo" onerror="this.onerror=null;this.src='assets/logo-256.png'"></div>
           <h1>${esc(app.nama)}</h1>
-          <p class="tag">${esc(app.subjudul || '')}</p>
+          ${app.tagline ? `<div class="tag-merek">${esc(app.tagline)}</div>` : ''}
+          ${app.subtagline ? `<div class="sub-merek">${esc(app.subtagline)}</div>` : ''}
           ${L.google ? `<div class="mt-20 g-wrap"><div id="g-btn" class="g-btn"><div class="skel h-36" style="border-radius:99px"></div></div></div>` : ''}
           ${L.google && L.pin ? '<div class="atau"><span>atau masuk dengan username</span></div>' : ''}
           ${L.pin ? `<form class="mt-16" id="lg-form" autocomplete="on" onsubmit="return false">
@@ -171,7 +172,7 @@ const App = {
           ${demo.length ? `<div class="demo-hint col" style="align-items:stretch"><span class="small"><b>Data demo</b> — ketuk akun untuk masuk:</span><div class="chips mt-4">${demo.map((a, i) => `<button class="chip" type="button" data-demo="${i}">@${esc(a.username)} <span class="n">${esc(a.labelPeran)} · ${esc(a.pin)}</span></button>`).join('')}</div></div>` : ''}
           <p class="xs muted center mt-16">Lupa username atau PIN? Hubungi Superadmin.</p>
         </div>
-        <div class="login-foot"><span>${esc(app.nama)} · versi ${esc(VERSI_APP)}</span><span>${esc(app.tagline || '')}</span></div>
+        <div class="login-foot"><span>${esc(app.nama)} · versi ${esc(VERSI_APP)}</span><span>${esc(app.subjudul || '')}</span></div>
       </div>`;
       if (L.pin) {
         const u = $('#lg-user', root);
@@ -209,13 +210,13 @@ const App = {
   shell() {
     const me = Store.me, app = Store.app || {};
     document.body.classList.add('in-app');
-    const nav = NAV.map((g) => { const it = g.items.filter((i) => bolehNav(i.k)); return it.length ? `<div class="grp">${g.grp}</div>` + it.map((i) => `<a href="#/${i.k}" data-nav="${i.k}">${ic(i.i)}<span>${i.l}</span>${i.k === 'closing' || i.k === 'acara' ? `<span class="cnt hidden" data-cnt="${i.k}"></span>` : ''}</a>`).join('') : ''; }).join('');
+    const nav = NAV.map((g) => { const it = g.items.filter((i) => bolehNav(i.k)); return it.length ? `<div class="grp">${g.grp}</div>` + it.map((i) => `<a href="#/${i.k}" data-nav="${i.k}">${ic(i.i)}<span>${i.l}</span>${i.k === 'closing' || i.k === 'acara' || i.k === 'dana' ? `<span class="cnt hidden" data-cnt="${i.k}"></span>` : ''}</a>`).join('') : ''; }).join('');
     const prio = Store.staff() ? ['penjualan', 'biaya', 'closing'] : Store.sup() ? ['dashboard', 'penjualan', 'belanja', 'acara'] : ['beranda', 'penjualan', 'belanja', 'acara'];
     const bawah = prio.filter((k) => bolehNav(k)).slice(0, 4);
     document.body.innerHTML = `<div id="topline" class="topline"></div><div id="toasts" class="toasts"></div>
     <div class="app">
       <aside class="sidebar" id="sidebar">
-        <div class="brand"><img class="logo" src="${esc(app.logo || 'assets/logo.svg')}" alt="" onerror="this.src='assets/logo.svg'"><div class="grow"><div class="nm">${esc(app.singkat || app.nama)}</div><div class="sb truncate">${esc(app.lapak || app.lokasiSingkat || '')}</div></div></div>
+        <div class="brand"><img class="logo" src="${esc(app.logo || 'assets/logo-256.png')}" alt="" onerror="this.onerror=null;this.src='assets/logo-256.png'"><div class="grow"><div class="nm">${esc(app.singkat || app.nama)}</div><div class="sb truncate">${esc(app.lapak || app.lokasiSingkat || '')}</div></div></div>
         <nav class="nav" id="nav">${nav}</nav>
         <div class="foot">
           <button class="net-chip" id="net-chip" type="button" title="Status sinkron"><span class="row gap-8"><i class="dot"></i><span id="net-lbl">Online</span></span><span class="muted" id="net-q"></span></button>
@@ -325,7 +326,7 @@ const App = {
     const n = (Store.notif || []).length + (q.pending ? 1 : 0) + (q.gagal ? 1 : 0);
     const c = $('#bell-cnt'); if (c) { c.textContent = n; c.classList.toggle('hidden', !n); }
     const bc = $('#bnav-cnt'); if (bc) { bc.textContent = n; bc.classList.toggle('hidden', !n); }
-    const hit = { closing: (Store.notif || []).filter((x) => x.jenis === 'closing').length, acara: (Store.notif || []).filter((x) => x.jenis === 'acara').length };
+    const hit = { closing: (Store.notif || []).filter((x) => x.jenis === 'closing').length, acara: (Store.notif || []).filter((x) => x.jenis === 'acara').length, dana: (Store.notif || []).filter((x) => x.jenis === 'dana' && /persetujuan/i.test(x.judul)).length };
     Object.keys(hit).forEach((k) => { const e = $(`[data-cnt="${k}"]`); if (e) { e.textContent = hit[k]; e.classList.toggle('hidden', !hit[k]); } });
   },
 

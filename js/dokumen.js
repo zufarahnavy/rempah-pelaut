@@ -1,8 +1,9 @@
 /* =====================================================================
-   Dokumen PDF buatan browser (jsPDF, tanpa server):
-   Invoice pesanan acara (A4 tegak), Kwitansi pembayaran (A4 mendatar), Nota belanja (A5).
-   Gaya: navy · emas · krem seperti contoh invoice & kwitansi Minuman Rempah Pelaut,
-   digambar ulang rapi (tanpa ilustrasi kapal/peta) agar ringan dan cepat dibuat.
+   Dokumen PDF buatan browser (jsPDF, tanpa server) — v2.1 "editorial modern"
+   Invoice pesanan acara (A4 tegak) · Kwitansi pembayaran (A4 mendatar) · Nota belanja (A5) · Laporan tabel.
+   Satu keluarga huruf (Helvetica); hierarki lewat ukuran, ketebalan, warna & jarak huruf.
+   Warna merek: navy maritim #0F1E2E · emas rempah #B87D3B · garis #E6D5B8 · ivory #FBF6EB.
+   Kertas putih / ivory sangat lembut, banyak ruang kosong, hemat tinta.
    ===================================================================== */
 'use strict';
 /* ---------- Terbilang (Rupiah) ---------- */
@@ -25,292 +26,354 @@ function terbilang(n) {
 }
 
 const Dok = {
-  W: { navy: [23, 37, 74], navy2: [36, 55, 104], emas: [214, 160, 46], emasT: [250, 222, 150], krem: [253, 247, 233], krem2: [246, 236, 210], tinta: [33, 30, 26], abu: [110, 104, 94], merah: [190, 38, 38], hijau: [22, 128, 74], putih: [255, 255, 255] },
-  c(doc, jenis, w) { const x = this.W[w]; if (jenis === 'f') doc.setFillColor(x[0], x[1], x[2]); else if (jenis === 'd') doc.setDrawColor(x[0], x[1], x[2]); else doc.setTextColor(x[0], x[1], x[2]); },
-  f(doc, gaya = 'normal', ukuran = 10, keluarga = 'helvetica') { doc.setFont(keluarga, gaya); doc.setFontSize(ukuran); },
+  /* palet dokumen (RGB) */
+  W: {
+    navy: [15, 30, 46], emas: [184, 125, 59], emasT: [230, 213, 184], ivory: [251, 246, 235], kertas: [255, 255, 255], kertasIvory: [255, 253, 249],
+    tinta: [15, 30, 46], abu: [107, 91, 69], abu2: [150, 136, 115], garis: [230, 213, 184], hijau: [45, 90, 55], merah: [185, 28, 28], putih: [255, 255, 255]
+  },
+  F: 'helvetica',
+  c(doc, jenis, w) { const x = Array.isArray(w) ? w : this.W[w]; if (jenis === 'f') doc.setFillColor(x[0], x[1], x[2]); else if (jenis === 'd') doc.setDrawColor(x[0], x[1], x[2]); else doc.setTextColor(x[0], x[1], x[2]); },
+  f(doc, gaya = 'normal', ukuran = 10) { doc.setFont(this.F, gaya); doc.setFontSize(ukuran); },
   async baru(opsi) { await Lib.pdf(); return new window.jspdf.jsPDF(Object.assign({ unit: 'mm', compress: true }, opsi)); },
-  cfg(c) { const a = Store.app || {}; c = c || {}; return Object.assign({ appNama: a.nama || 'Minuman Rempah Pelaut', tagline: a.tagline || '', kota: a.kota || 'Berau', alamat: a.lokasi || '', motto: '', wa: '', tiktok: '', bank: {}, ketentuan: [], ttdNama: '', ttdJabatan: '' }, c); },
-  /* Lambang roda kemudi (vektor) */
-  roda(doc, cx, cy, r, warna = 'emas', tebal = 0.9) {
-    this.c(doc, 'd', warna); this.c(doc, 'f', warna); doc.setLineWidth(tebal);
-    doc.circle(cx, cy, r * 0.62, 'S'); doc.circle(cx, cy, r * 0.5, 'S'); doc.circle(cx, cy, r * 0.13, 'F');
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
-      doc.line(cx + ca * r * 0.13, cy + sa * r * 0.13, cx + ca * r * 0.98, cy + sa * r * 0.98);
-      doc.circle(cx + ca * r * 0.98, cy + sa * r * 0.98, r * 0.075, 'F');
-    }
-  },
-  /* Jangkar kecil (vektor) */
-  jangkar(doc, cx, cy, s, warna = 'emas') {
-    this.c(doc, 'd', warna); doc.setLineWidth(s * 0.09);
-    doc.circle(cx, cy - s * 0.42, s * 0.1, 'S'); doc.line(cx, cy - s * 0.32, cx, cy + s * 0.42); doc.line(cx - s * 0.22, cy - s * 0.18, cx + s * 0.22, cy - s * 0.18);
-    const n = 10, rx = s * 0.36; let px = cx - rx, py = cy + s * 0.08;
-    for (let i = 1; i <= n; i++) { const a = Math.PI - (i / n) * Math.PI; const x = cx + Math.cos(a) * rx, y = cy + s * 0.08 + Math.sin(a) * s * 0.34; doc.line(px, py, x, y); px = x; py = y; }
-  },
-  bingkai(doc, W, H) {
-    this.c(doc, 'f', 'krem'); doc.rect(0, 0, W, H, 'F');
-    this.c(doc, 'd', 'emas'); doc.setLineWidth(1.1); doc.roundedRect(4, 4, W - 8, H - 8, 3, 3, 'S');
-    doc.setLineWidth(0.3); doc.roundedRect(5.8, 5.8, W - 11.6, H - 11.6, 2.4, 2.4, 'S');
-  },
-  /* Kepala merek: pita navy, roda kemudi, nama besar, tagline di pita emas */
-  kop(doc, cfg, { x = 9, y = 9, w, h = 34, besar = 25 } = {}) {
-    this.c(doc, 'f', 'navy'); doc.roundedRect(x, y, w, h, 3, 3, 'F');
-    this.c(doc, 'd', 'emas'); doc.setLineWidth(0.6); doc.roundedRect(x + 1.4, y + 1.4, w - 2.8, h - 2.8, 2.4, 2.4, 'S');
-    this.roda(doc, x + 15, y + h / 2, h * 0.36); this.roda(doc, x + w - 15, y + h / 2, h * 0.36);
-    const kata = String(cfg.appNama || '').trim().split(/\s+/), akhir = kata.length > 1 ? kata.pop() : kata[0], awal = kata.length && kata[0] !== akhir ? kata.join(' ') : '';
-    const cx = x + w / 2;
-    if (awal) { this.c(doc, 't', 'emasT'); this.f(doc, 'bold', 11.5, 'times'); doc.text(awal.toUpperCase(), cx, y + 9.2, { align: 'center', charSpace: 0.6 }); }
-    this.c(doc, 't', 'emas'); this.f(doc, 'bold', besar, 'times'); doc.text(akhir.toUpperCase(), cx, y + (awal ? 9.2 + besar * 0.36 : h / 2 + besar * 0.14), { align: 'center', charSpace: 1 });
-    if (cfg.tagline) {
-      const T = cfg.tagline.toUpperCase(), maks = w - 62; let uk = 6.6;
-      this.f(doc, 'bold', uk); const lebar = doc.getTextWidth(T); if (lebar > maks) { uk = Math.max(4.2, uk * maks / lebar); doc.setFontSize(uk); }
-      const tw = Math.min(maks + 6, doc.getTextWidth(T) + 10), ty = y + h - 8.2;
-      this.c(doc, 'f', 'emas'); doc.roundedRect(cx - tw / 2, ty, tw, 5.4, 1.2, 1.2, 'F');
-      this.c(doc, 't', 'navy'); doc.text(T, cx, ty + 3.75, { align: 'center' });
-    }
-    return y + h;
-  },
-  /* Pita judul dokumen (navy, tepi emas) */
-  pita(doc, teks, cx, y, { ukuran = 14, lebar } = {}) {
-    this.f(doc, 'bold', ukuran, 'times'); const w = lebar || doc.getTextWidth(teks) + 22, h = ukuran * 0.62;
-    this.c(doc, 'f', 'emas'); doc.triangle(cx - w / 2 - 6, y + h / 2, cx - w / 2 + 1, y - 0.6, cx - w / 2 + 1, y + h + 0.6, 'F'); doc.triangle(cx + w / 2 + 6, y + h / 2, cx + w / 2 - 1, y - 0.6, cx + w / 2 - 1, y + h + 0.6, 'F');
-    doc.roundedRect(cx - w / 2 - 0.8, y - 0.8, w + 1.6, h + 1.6, 1.6, 1.6, 'F');
-    this.c(doc, 'f', 'navy'); doc.roundedRect(cx - w / 2, y, w, h, 1.3, 1.3, 'F');
-    this.c(doc, 't', 'krem'); doc.text(teks, cx, y + h * 0.7, { align: 'center', charSpace: 0.5 });
-    return y + h;
-  },
-  /* Judul seksi: pita navy kecil di tengah + garis emas ke kiri-kanan */
-  seksi(doc, teks, x, y, w) {
-    this.f(doc, 'bold', 9.6, 'times'); const tw = doc.getTextWidth(teks) + 14, cx = x + w / 2;
-    this.c(doc, 'd', 'emas'); doc.setLineWidth(0.5); doc.line(x, y + 2.8, cx - tw / 2 - 2, y + 2.8); doc.line(cx + tw / 2 + 2, y + 2.8, x + w, y + 2.8);
-    this.c(doc, 'f', 'emas'); doc.roundedRect(cx - tw / 2 - 0.6, y - 0.6, tw + 1.2, 6.8, 1.4, 1.4, 'F');
-    this.c(doc, 'f', 'navy'); doc.roundedRect(cx - tw / 2, y, tw, 5.6, 1.1, 1.1, 'F');
-    this.c(doc, 't', 'krem'); doc.text(teks, cx, y + 4, { align: 'center', charSpace: 0.3 });
-    return y + 8.5;
-  },
-  kotak(doc, x, y, w, h, isi = 'putih') { this.c(doc, 'f', isi); this.c(doc, 'd', 'emas'); doc.setLineWidth(0.35); doc.roundedRect(x, y, w, h, 2, 2, 'FD'); },
-  baris(doc, label, nilai, x, y, { lebarLabel = 30, ukuran = 9, tebalNilai = true, maks = 80 } = {}) {
-    this.c(doc, 't', 'tinta'); this.f(doc, 'bold', ukuran); doc.text(label, x, y);
-    doc.text(':', x + lebarLabel, y); this.f(doc, tebalNilai ? 'bold' : 'normal', ukuran);
-    const L = doc.splitTextToSize(String(nilai || '-'), maks); doc.text(L, x + lebarLabel + 3, y);
-    return y + Math.max(1, L.length) * ukuran * 0.42 + 1.6;
-  },
-  status(doc, teks, x, y) {
-    const w = this.W, warna = /LUNAS/.test(teks) && !/BELUM/.test(teks) ? w.hijau : /DP|CICIL/.test(teks) ? w.emas : w.merah;
-    this.f(doc, 'bold', 8.6); const tw = doc.getTextWidth(teks) + 8;
-    doc.setFillColor(warna[0], warna[1], warna[2]); doc.roundedRect(x, y - 4, tw, 5.8, 2.9, 2.9, 'F');
-    this.c(doc, 't', 'putih'); doc.text(teks, x + tw / 2, y + 0.2, { align: 'center' });
-    return x + tw;
-  },
-  kaki(doc, cfg, W, H) {
-    const y = H - 15;
-    this.c(doc, 'f', 'navy'); doc.rect(4.6, y, W - 9.2, 10.4, 'F');
-    this.c(doc, 'd', 'emas'); doc.setLineWidth(0.5); doc.line(4.6, y, W - 4.6, y);
-    const isi = [cfg.alamat, cfg.wa ? 'WA ' + cfg.wa : '', cfg.tiktok ? 'TikTok @' + String(cfg.tiktok).replace(/^@/, '') : ''].filter(Boolean);
-    this.f(doc, 'bold', 8); this.c(doc, 't', 'krem');
-    const lebar = (W - 20) / Math.max(1, isi.length);
-    isi.forEach((t, i) => { const cx = 10 + lebar * i + lebar / 2; this.c(doc, 'f', 'emas'); doc.circle(cx - doc.getTextWidth(t) / 2 - 3, y + 5.2, 1.1, 'F'); this.c(doc, 't', 'krem'); doc.text(t, cx, y + 6.4, { align: 'center', maxWidth: lebar - 6 }); });
-  },
-  ttd(doc, cfg, x, y, { judul = 'Hormat kami,', jabatan } = {}) {
-    this.c(doc, 't', 'tinta'); this.f(doc, 'normal', 9); doc.text(judul, x, y, { align: 'center' });
-    if (jabatan || cfg.ttdJabatan) { this.f(doc, 'bold', 8.6); doc.text(jabatan || cfg.ttdJabatan, x, y + 4.4, { align: 'center' }); }
-    this.f(doc, 'bold', 10.5, 'times'); doc.text('(' + (cfg.ttdNama || '................................') + ')', x, y + 21, { align: 'center' });
-    this.c(doc, 'd', 'emas'); doc.setLineWidth(0.3); doc.line(x - 26, y + 22.6, x + 26, y + 22.6);
-  },
-  motto(doc, cfg, x, y, w) {
-    if (!cfg.motto) return;
-    this.f(doc, 'bolditalic', 8.4, 'times'); const tw = Math.min(w, doc.getTextWidth(cfg.motto) + 12);
-    this.c(doc, 'f', 'emas'); doc.roundedRect(x, y, tw, 6.2, 1.4, 1.4, 'F');
-    this.c(doc, 't', 'navy'); doc.text(cfg.motto, x + tw / 2, y + 4.3, { align: 'center', maxWidth: tw - 4 });
+  cfg(c) {
+    const a = Store.app || {}; c = c || {};
+    return Object.assign({ appNama: a.nama || 'Minuman Rempah Pelaut', tagline: a.tagline || 'MENCARI REZEKI DENGAN HIDUP SEHAT', subtagline: a.subtagline || '', kota: a.kota || 'Berau', alamat: a.lokasi || '', motto: '', wa: '', tiktok: '', bank: {}, ketentuan: [], ttdNama: '', ttdJabatan: '' }, c);
   },
   nama(a, b) { return String(a || '').replace(/[^\w.-]+/g, '_') + (b ? '_' + String(b).replace(/[^\w.-]+/g, '_') : '') + '.pdf'; },
 
-  /* ======================= INVOICE (A4 tegak, muat 1 halaman) ======================= */
+  /* ---------- logo resmi (PNG transparan) → JPEG di atas warna kertas ---------- */
+  _logo: {},
+  logo(bg = [255, 255, 255]) {
+    const k = bg.join(',');
+    if (this._logo[k]) return this._logo[k];
+    this._logo[k] = new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const x = c.getContext('2d'); x.fillStyle = 'rgb(' + k + ')'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+          res(c.toDataURL('image/jpeg', 0.9));
+        } catch (e) { res(null); }
+      };
+      img.onerror = () => { delete this._logo[k]; res(null); };
+      img.src = 'assets/logo-doc.png';
+    });
+    return this._logo[k];
+  },
+  kertas(doc, W, H, warna) { if (!warna || warna === 'kertas') return; this.c(doc, 'f', warna); doc.rect(0, 0, W, H, 'F'); },
+
+  /* ---------- komponen ---------- */
+  /* label kecil berjarak (huruf kapital, emas) */
+  label(doc, t, x, y, opt = {}) { this.c(doc, 't', opt.warna || 'emas'); this.f(doc, 'bold', opt.ukuran || 6.8); doc.text(String(t).toUpperCase(), x, y, { charSpace: opt.spasi === undefined ? 0.45 : opt.spasi, align: opt.align || 'left' }); },
+  /* pil status modern */
+  pil(doc, teks, xKanan, y, opt = {}) {
+    const st = String(teks || '').toUpperCase();
+    const warna = /LUNAS/.test(st) && !/BELUM/.test(st) ? 'hijau' : /BELUM|BATAL/.test(st) ? 'merah' : 'emas';
+    this.f(doc, 'bold', opt.ukuran || 7.4);
+    const w = doc.getTextWidth(st) + st.length * 0.35 + 7, h = opt.h || 6;
+    const x = opt.kiri ? xKanan : xKanan - w;
+    this.c(doc, 'f', warna); doc.roundedRect(x, y, w, h, h / 2, h / 2, 'F');
+    this.c(doc, 't', 'putih'); doc.text(st, x + w / 2, y + h / 2 + 1.25, { align: 'center', charSpace: 0.35 });
+    return w;
+  },
+  garis(doc, x1, y, x2, warna = 'garis', tebal = 0.25) { this.c(doc, 'd', warna); doc.setLineWidth(tebal); doc.line(x1, y, x2, y); },
+  kotak(doc, x, y, w, h, opt = {}) { if (opt.isi) this.c(doc, 'f', opt.isi); this.c(doc, 'd', opt.garis || 'garis'); doc.setLineWidth(opt.tebal || 0.3); doc.roundedRect(x, y, w, h, opt.r === undefined ? 2.2 : opt.r, opt.r === undefined ? 2.2 : opt.r, opt.isi ? 'FD' : 'S'); },
+  /* teks dengan batas lebar → kembalikan tinggi yang dipakai */
+  tulis(doc, t, x, y, w, opt = {}) { this.c(doc, 't', opt.warna || 'tinta'); this.f(doc, opt.gaya || 'normal', opt.ukuran || 9); const L = doc.splitTextToSize(String(t === undefined || t === null || t === '' ? '-' : t), w); const L2 = opt.maks ? L.slice(0, opt.maks) : L; doc.text(L2, x, y, { align: opt.align || 'left' }); return L2.length * (opt.lh || (opt.ukuran || 9) * 0.42); },
+
+  /* ---------- kop: kiri logo + merek; kanan label dokumen besar ---------- */
+  async kop(doc, cfg, { W, X = 16, kanan, y = 12, judul = '', no = '', meta = [], status = '', logo = 24, kertas = 'kertas' } = {}) {
+    const data = await this.logo(this.W[kertas] || this.W.kertas);
+    if (data) doc.addImage(data, 'JPEG', X, y - 1, logo, logo, 'logo', 'FAST');
+    const bx = X + (data ? logo + 4 : 0);
+    this.c(doc, 't', 'navy'); this.f(doc, 'bold', logo >= 22 ? 13.5 : 11.5); doc.text(cfg.appNama, bx, y + 5.2);
+    this.label(doc, cfg.tagline || '', bx, y + 9.6, { ukuran: logo >= 22 ? 6.6 : 5.8, spasi: 0.5 });
+    const kontak = [cfg.alamat, [cfg.wa ? 'WA ' + cfg.wa : '', cfg.tiktok ? 'TikTok ' + cfg.tiktok : ''].filter(Boolean).join('  ·  ')].filter(Boolean);
+    this.c(doc, 't', 'abu'); this.f(doc, 'normal', logo >= 22 ? 7.4 : 6.6);
+    const xr = W - (kanan === undefined ? X : kanan);
+    const lebarKontak = Math.max(40, xr - bx - 78);
+    let yk = y + 13.8; kontak.forEach((k) => { const L = doc.splitTextToSize(k, lebarKontak).slice(0, 2); doc.text(L, bx, yk); yk += L.length * 3.1; });
+    /* kanan */
+    /* ukuran judul menyesuaikan ruang kosong di kanan nama usaha (A4 lega, A5 sempit) */
+    this.f(doc, 'bold', logo >= 22 ? 13.5 : 11.5); const wNama = doc.getTextWidth(cfg.appNama);
+    this.f(doc, 'bold', logo >= 22 ? 6.6 : 5.8); const wTag = cfg.tagline ? doc.getTextWidth(cfg.tagline) + cfg.tagline.length * 0.5 : 0;
+    const ruang = xr - bx - Math.max(wNama, wTag) - 6;
+    let uk = judul.length > 12 ? 15 : 21, cs = judul.length > 12 ? 0.5 : 1.1;
+    const lebarJudul = () => { this.f(doc, 'bold', uk); return doc.getTextWidth(judul) + judul.length * cs; };
+    while (lebarJudul() > ruang && uk > 9) { uk -= 0.5; cs = Math.max(0.15, cs * 0.9); }
+    this.c(doc, 't', 'navy'); this.f(doc, 'bold', uk); doc.text(judul, xr, y + 6.5, { align: 'right', charSpace: cs });
+    const jw = Math.min(70, lebarJudul());
+    this.garis(doc, xr - jw, y + 9, xr, 'emas', 0.55);
+    let yr = y + 13.6;
+    if (no) { this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8.6); doc.text(no, xr, yr, { align: 'right' }); yr += 4.2; }
+    meta.forEach((m) => { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7.6); doc.text(m, xr, yr, { align: 'right' }); yr += 3.7; });
+    if (status) { this.pil(doc, status, xr, yr - 0.6); yr += 7; }
+    const yAkhir = Math.max(y + logo + 1, yk + 1, yr + 1);
+    this.garis(doc, X, yAkhir, xr, 'garis', 0.3);
+    return yAkhir + 6;
+  },
+  kaki(doc, cfg, W, H, X = 16, kanan) {
+    const n = doc.internal.getNumberOfPages(), xr = W - (kanan === undefined ? X : kanan);
+    for (let i = 1; i <= n; i++) {
+      doc.setPage(i);
+      this.garis(doc, X, H - 12, xr, 'emas', 0.35);
+      this.c(doc, 't', 'abu'); this.f(doc, 'normal', 6.8);
+      doc.text(cfg.appNama + (cfg.subtagline ? '  ·  ' + cfg.subtagline : ''), X, H - 7.6);
+      doc.text(n > 1 ? 'Halaman ' + i + ' / ' + n : (cfg.kota || ''), xr, H - 7.6, { align: 'right' });
+    }
+  },
+  ttd(doc, cfg, xc, y, { judul = 'Hormat kami,', tanggal = '', lebar = 52 } = {}) {
+    this.c(doc, 't', 'abu'); this.f(doc, 'normal', 8);
+    if (tanggal) doc.text((cfg.kota ? cfg.kota + ', ' : '') + tanggal, xc, y, { align: 'center' });
+    doc.text(judul, xc, y + (tanggal ? 4.4 : 0), { align: 'center' });
+    const yg = y + (tanggal ? 4.4 : 0) + 19;
+    this.garis(doc, xc - lebar / 2, yg, xc + lebar / 2, 'emas', 0.4);
+    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 9.2); doc.text(cfg.ttdNama || '(..............................)', xc, yg + 4.6, { align: 'center' });
+    if (cfg.ttdJabatan) { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7.4); doc.text(cfg.ttdJabatan, xc, yg + 8.4, { align: 'center' }); }
+    return yg + 10;
+  },
+  watermark(doc, teks, W, H) {
+    try { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.12 })); } catch (e) { }
+    this.c(doc, 't', 'merah'); this.f(doc, 'bold', 64); doc.text(teks, W / 2, H / 2 + 12, { align: 'center', angle: 22 });
+    try { doc.restoreGraphicsState(); } catch (e) { }
+  },
+  /* gaya tabel bersama: kepala navy teks putih, zebra ivory sangat tipis, tanpa garis vertikal */
+  gayaTabel(extra = {}) {
+    return Object.assign({
+      theme: 'plain',
+      styles: { font: this.F, fontSize: 8.8, cellPadding: { top: 2.3, bottom: 2.3, left: 3, right: 3 }, textColor: this.W.tinta, lineWidth: 0, valign: 'middle', overflow: 'linebreak' },
+      headStyles: { fillColor: this.W.navy, textColor: this.W.putih, fontStyle: 'bold', fontSize: 8.2, cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 } },
+      alternateRowStyles: { fillColor: this.W.ivory },
+      didDrawCell: (d) => { if (d.section === 'body' && d.column.index + ((d.cell.colSpan || 1) - 1) === d.table.columns.length - 1) { const doc = d.doc; doc.setDrawColor(240, 230, 212); doc.setLineWidth(0.15); doc.line(d.table.settings.margin.left, d.cell.y + d.cell.height, d.doc.internal.pageSize.getWidth() - d.table.settings.margin.right, d.cell.y + d.cell.height); } }
+    }, extra);
+  },
+  baris2(doc, label, nilai, x, y, w, opt = {}) {
+    this.c(doc, 't', opt.warnaLabel || 'abu'); this.f(doc, opt.gayaLabel || 'normal', opt.ukuran || 8.6); doc.text(label, x, y);
+    this.c(doc, 't', opt.warna || 'tinta'); this.f(doc, opt.gaya || 'bold', opt.ukuranNilai || opt.ukuran || 8.6); doc.text(nilai, x + w, y, { align: 'right' });
+    return y + (opt.lh || 5.2);
+  },
+
+  /* ======================= INVOICE (A4 tegak, 1 halaman) ======================= */
   async invoice(a, cfgIn, paketList = []) {
-    const cfg = this.cfg(cfgIn), doc = await this.baru({ format: 'a4', orientation: 'portrait' }), W = 210, H = 297, X = 12, LW = W - 24;
+    const cfg = this.cfg(cfgIn), doc = await this.baru({ format: 'a4', orientation: 'portrait' }), W = 210, H = 297, X = 16, LW = W - 2 * X;
     doc.setProperties({ title: 'Invoice ' + a.noInvoice, subject: a.namaAcara + ' — ' + a.customer, author: cfg.appNama });
-    this.bingkai(doc, W, H);
-    let y = this.kop(doc, cfg, { x: 9, y: 9, w: W - 18, h: 29, besar: 23 }) + 4;
-    y = this.pita(doc, 'INVOICE PEMBAYARAN', W / 2, y, { ukuran: 14 }) + 3.5;
-    /* nomor, tanggal, jatuh tempo */
-    this.kotak(doc, X, y, LW, 11.5);
-    const kol = [['No. Invoice', a.noInvoice], ['Tanggal', tgl(a.tanggalInvoice, 'dd/MM/yyyy')], ['Jatuh Tempo', a.jatuhTempo ? tgl(a.jatuhTempo, 'dd/MM/yyyy') : '-']];
-    kol.forEach((k, i) => { const x0 = X + i * LW / 3 + 6; this.c(doc, 'f', 'navy'); doc.roundedRect(x0, y + 2.8, 6, 6, 1, 1, 'F'); this.c(doc, 'd', 'emas'); doc.setLineWidth(0.4); doc.line(x0 + 1.5, y + 4.8, x0 + 4.5, y + 4.8); doc.line(x0 + 1.5, y + 6.4, x0 + 4.5, y + 6.4); this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8.2); doc.text(k[0] + ' :', x0 + 8.5, y + 5); this.f(doc, 'bold', 9.4); doc.text(String(k[1]), x0 + 8.5, y + 9.1); if (i) { this.c(doc, 'd', 'emas'); doc.setLineWidth(0.3); doc.line(X + i * LW / 3, y + 2.4, X + i * LW / 3, y + 9.2); } });
-    y += 15.5;
-    /* informasi customer — dua kolom */
-    y = this.seksi(doc, 'INFORMASI CUSTOMER', X, y, LW);
-    const kiri = [['Nama Customer', a.customer], ['Nama Acara', a.namaAcara], ['Tanggal Acara', tgl(a.tanggalAcara, 'EEEE, d MMMM yyyy')]];
-    const kanan = [['Lokasi Acara', a.lokasi || '-']]; if (a.noHp) kanan.push(['No. HP / WA', a.noHp]);
-    let yk = y + 4.2, yn = y + 4.2; const half = (LW - 6) / 2;
-    kiri.forEach((r) => { this.c(doc, 'f', 'emas'); doc.circle(X + 2.5, yk - 1.2, 0.9, 'F'); yk = this.baris(doc, r[0], r[1], X + 5, yk, { lebarLabel: 27, ukuran: 9.2, maks: half - 34 }); });
-    kanan.forEach((r) => { this.c(doc, 'f', 'emas'); doc.circle(X + half + 8.5, yn - 1.2, 0.9, 'F'); yn = this.baris(doc, r[0], r[1], X + half + 11, yn, { lebarLabel: 24, ukuran: 9.2, maks: half - 38 }); });
-    y = Math.max(yk, yn) + 1.5;
-    /* rincian pesanan */
-    y = this.seksi(doc, 'RINCIAN PESANAN', X, y, LW);
-    const dipilih = {}; (a.items || []).forEach((i) => { if (i.idPaket) dipilih[i.idPaket] = true; });
+    const status = a.batal ? 'DIBATALKAN' : a.status === 'LUNAS' ? 'LUNAS' : a.status === 'DP' ? 'DP' : 'BELUM LUNAS';
+    let y = await this.kop(doc, cfg, { W, X, judul: 'INVOICE', no: 'No. ' + a.noInvoice, meta: ['Tanggal ' + tgl(a.tanggalInvoice, 'd MMMM yyyy'), a.jatuhTempo ? 'Jatuh tempo ' + tgl(a.jatuhTempo, 'd MMMM yyyy') : ''].filter(Boolean), status });
+    /* dua kotak info sejajar */
+    const gap = 6, bw = (LW - gap) / 2;
+    const kiri = [['Nama', a.customer], a.noHp ? ['No. HP / WA', a.noHp] : null].filter(Boolean);
+    const kanan = [['Acara', a.namaAcara], ['Tanggal acara', tgl(a.tanggalAcara, 'EEEE, d MMMM yyyy')], ['Lokasi', a.lokasi || '-']];
+    this.f(doc, 'normal', 8.6);
+    const tinggiIsi = (L) => L.reduce((t, r) => t + Math.min(2, doc.splitTextToSize(String(r[1]), bw - 36).length) * 3.8 + 1.6, 0);
+    const bh = Math.max(24, 12 + Math.max(tinggiIsi(kiri) + 3, tinggiIsi(kanan)));
+    this.kotak(doc, X, y, bw, bh); this.kotak(doc, X + bw + gap, y, bw, bh);
+    this.label(doc, 'Ditagihkan kepada', X + 5, y + 6.4); this.label(doc, 'Detail acara', X + bw + gap + 5, y + 6.4);
+    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 12); doc.text(doc.splitTextToSize(a.customer, bw - 10)[0], X + 5, y + 13);
+    let yk = y + 18.4;
+    kiri.slice(1).forEach((r) => { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 8); doc.text(r[0], X + 5, yk); this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8.6); doc.text(String(r[1]), X + 30, yk); yk += 5; });
+    let yn = y + 12.6;
+    kanan.forEach((r) => { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 8); doc.text(r[0], X + bw + gap + 5, yn); const h = this.tulis(doc, r[1], X + bw + gap + 31, yn, bw - 36, { gaya: 'bold', ukuran: 8.6, maks: 2, lh: 3.8 }); yn += h + 1.6; });
+    y += bh + 7;
+    /* tabel item */
     const pk = {}; paketList.forEach((p) => { pk[p.id] = p; });
     const body = [];
     (a.items || []).forEach((i) => {
-      body.push([i.nama, (i.idPaket ? i.qty + ' Paket' : fmtNum(i.qty)), rp(i.harga), rp(i.total)]);
-      const p = pk[i.idPaket]; if (p && p.isi && p.isi.length) body.push([{ content: 'Termasuk: ' + p.isi.join(' • '), colSpan: 4, styles: { fontSize: 7.2, fontStyle: 'italic', textColor: this.W.abu, cellPadding: { top: 0.3, bottom: 1.4, left: 3, right: 3 } } }]);
+      body.push([{ content: i.nama, styles: { fontStyle: 'bold' } }, i.idPaket ? i.qty + ' paket' : fmtNum(i.qty), rp(i.harga), { content: rp(i.total), styles: { fontStyle: 'bold' } }]);
+      const p = pk[i.idPaket]; if (p && p.isi && p.isi.length) body.push([{ content: 'Termasuk: ' + p.isi.join('  ·  '), colSpan: 4, styles: { fontSize: 7.4, fontStyle: 'italic', textColor: this.W.abu, cellPadding: { top: 0, bottom: 2.4, left: 3, right: 3 } } }]);
     });
-    const lain = paketList.filter((p) => p.aktif && !dipilih[p.id]);
-    if (lain.length && lain.length + (a.items || []).length <= 4) lain.forEach((p) => body.push([p.nama, '-', '-', '-']));
-    doc.autoTable({
-      startY: y, margin: { left: X, right: X }, theme: 'grid', head: [['Deskripsi', 'Jumlah', 'Harga', 'Total']], body,
-      styles: { font: 'helvetica', fontSize: 9.2, cellPadding: 1.7, textColor: this.W.tinta, lineColor: this.W.emas, lineWidth: 0.25, fillColor: this.W.putih },
-      headStyles: { fillColor: this.W.navy, textColor: this.W.emasT, fontStyle: 'bold', halign: 'center', font: 'times', fontSize: 9.8 },
-      columnStyles: { 0: { cellWidth: 'auto', fontStyle: 'bold' }, 1: { halign: 'center', cellWidth: 30 }, 2: { halign: 'center', cellWidth: 40 }, 3: { halign: 'center', cellWidth: 40, fontStyle: 'bold' } }
-    });
+    doc.autoTable(this.gayaTabel({
+      startY: y, margin: { left: X, right: X }, head: [['Deskripsi', 'Jumlah', 'Harga', 'Total']], body,
+      columnStyles: { 0: { cellWidth: 'auto' }, 1: { halign: 'center', cellWidth: 26 }, 2: { halign: 'right', cellWidth: 34 }, 3: { halign: 'right', cellWidth: 36 } },
+      didParseCell: (d) => { if (d.section === 'head' && d.column.index > 0) d.cell.styles.halign = d.column.index === 1 ? 'center' : 'right'; }
+    }));
     y = doc.lastAutoTable.finalY + 2;
-    /* subtotal & total (kanan) + request varian (kiri) */
-    const bw = 92, bx = X + LW - bw;
-    if (a.varian && a.varian.length) { this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8.2); doc.text('Request varian:', X + 1, y + 5); this.f(doc, 'normal', 8.2); doc.text(doc.splitTextToSize(a.varian.map((v) => v.nama + ' ' + v.qty + ' cup').join(', '), LW - bw - 8), X + 1, y + 9); }
-    this.kotak(doc, bx, y + 1, bw, 21);
-    let yt = y + 6;
-    [['Subtotal', rp(a.subtotal)], ['Biaya Tambahan' + (a.ketBiayaTambahan ? ' (' + a.ketBiayaTambahan + ')' : ''), rp(a.biayaTambahan)]].forEach((r) => { this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8.6); doc.text(doc.splitTextToSize(r[0], 50)[0], bx + 4, yt); doc.text(':', bx + 54, yt); doc.text(r[1], bx + bw - 4, yt, { align: 'right' }); yt += 4.8; });
-    this.c(doc, 'f', 'navy'); doc.roundedRect(bx + 2, yt - 1.8, bw - 4, 7.6, 1.4, 1.4, 'F'); this.c(doc, 'f', 'emas'); doc.roundedRect(bx + 56, yt - 1, bw - 59, 6, 1.2, 1.2, 'F');
-    this.c(doc, 't', 'emasT'); this.f(doc, 'bold', 9.6, 'times'); doc.text('TOTAL PEMBAYARAN', bx + 5, yt + 3.4); this.c(doc, 't', 'navy'); this.f(doc, 'bold', 10.6, 'times'); doc.text(rp(a.total), bx + bw - 5, yt + 3.5, { align: 'right' });
-    y += 26;
-    /* rincian pembayaran & transfer */
-    const dp = a.dpPersen, dpN = a.dpNominal, sisaN = a.total - dpN;
-    const bayar = (a.bayar || []).filter((b) => !b.batal), tinggi = bayar.length ? 28 : 21;
-    const yb = y; let yl = this.seksi(doc, 'RINCIAN PEMBAYARAN', X, yb, half);
-    this.kotak(doc, X, yl - 1.5, half, tinggi);
-    yl += 3.4;
-    const opsiB = { lebarLabel: 26, ukuran: 8.8 };
-    yl = this.baris(doc, 'DP ' + fmtNum(dp) + '%', rp(dpN), X + 4, yl, opsiB);
-    yl = this.baris(doc, 'Pelunasan ' + fmtNum(100 - dp) + '%', rp(sisaN), X + 4, yl, opsiB);
-    if (bayar.length) { yl = this.baris(doc, 'Sudah dibayar', rp(a.dibayar), X + 4, yl, opsiB); yl = this.baris(doc, 'Sisa tagihan', rp(a.sisa), X + 4, yl, opsiB); }
-    this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8.8); doc.text('Status Pembayaran :', X + 4, yl + 1);
-    this.status(doc, a.status === 'DP' ? 'DP DITERIMA' : a.status === 'LUNAS' ? 'LUNAS' : 'BELUM LUNAS', X + 36, yl + 1);
-    let yr = this.seksi(doc, 'INFORMASI TRANSFER', X + half + 6, yb, half);
-    this.kotak(doc, X + half + 6, yr - 1.5, half, tinggi);
-    yr += 4; const bk = cfg.bank || {}, bxx = X + half + 6;
-    this.c(doc, 'f', 'navy'); doc.roundedRect(bxx + 4, yr - 1.5, 9, 12, 1.4, 1.4, 'F'); this.c(doc, 'f', 'emas'); doc.rect(bxx + 6, yr + 1.5, 5, 1.2, 'F'); doc.rect(bxx + 6, yr + 4.5, 5, 1.2, 'F');
-    const opsiT = { lebarLabel: 22, ukuran: 8.8, maks: half - 44 };
-    yr = this.baris(doc, 'Bank', bk.bank, bxx + 17, yr, opsiT);
-    yr = this.baris(doc, 'Atas Nama', bk.atasNama, bxx + 17, yr, opsiT);
-    yr = this.baris(doc, 'No. Rekening', bk.noRek, bxx + 17, yr, opsiT);
-    y = yb + 8.5 + tinggi + 1.5;
-    /* ketentuan */
-    const ket = (cfg.ketentuan || []).map((k) => String(k).replace(/\{DP\}/g, fmtNum(dp)));
-    if (ket.length) {
-      y = this.seksi(doc, 'KETENTUAN PEMBAYARAN', X, y, LW);
-      this.f(doc, 'normal', 8.3);
-      const L = ket.map((k) => doc.splitTextToSize(k, LW - 16)), tk = L.reduce((t, l) => t + l.length * 3.4 + 0.9, 0);
-      this.kotak(doc, X, y - 1.5, LW, tk + 3.2);
-      let yk2 = y + 2.6;
-      L.forEach((l, i) => { this.c(doc, 'f', 'emas'); doc.circle(X + 5, yk2 - 1.1, 1.8, 'F'); this.c(doc, 't', 'navy'); this.f(doc, 'bold', 7); doc.text(String(i + 1), X + 5, yk2, { align: 'center' }); this.c(doc, 't', 'tinta'); this.f(doc, 'normal', 8.3); doc.text(l, X + 9, yk2); yk2 += l.length * 3.4 + 0.9; });
-      y += tk + 4;
+    this.garis(doc, X, y, X + LW, 'garis', 0.4);
+    y += 6;
+    /* blok bawah: kiri pembayaran & ketentuan, kanan ringkasan */
+    const kw = 98, kx = X + LW - 76, rw = 76;
+    const yAwal = y;
+    /* kanan — ringkasan */
+    let yr = y + 2;
+    yr = this.baris2(doc, 'Subtotal', rp(a.subtotal), kx, yr, rw);
+    if (a.biayaTambahan) {
+      yr = this.baris2(doc, 'Biaya tambahan', rp(a.biayaTambahan), kx, yr, rw);
+      if (a.ketBiayaTambahan) { this.c(doc, 't', 'abu2'); this.f(doc, 'italic', 7); doc.text(doc.splitTextToSize(a.ketBiayaTambahan, rw - 4)[0], kx, yr - 2.2); yr += 2.4; }
     }
-    if (y > H - 50) { this.kaki(doc, cfg, W, H); doc.addPage(); this.bingkai(doc, W, H); y = 16; }
-    /* penutup */
-    if (cfg.terimaKasihInv) { this.c(doc, 't', 'navy'); this.f(doc, 'bolditalic', 9.6, 'times'); doc.text(cfg.terimaKasihInv, W / 2, y + 2.4, { align: 'center', maxWidth: LW }); }
-    const yp = y + 6;
-    this.roda(doc, X + 8, yp + 8.5, 7, 'navy', 0.6);
-    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 12, 'times'); doc.text(cfg.appNama.toUpperCase(), X + 18, yp + 7);
-    this.motto(doc, cfg, X + 18, yp + 9.4, 92);
-    this.ttd(doc, cfg, X + LW - 32, yp + 1.5);
-    this.kaki(doc, cfg, W, H);
+    yr += 1;
+    this.c(doc, 'f', 'emas'); doc.roundedRect(kx - 3, yr - 4.6, rw + 3, 10, 2, 2, 'F');
+    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 8.4); doc.text('TOTAL TAGIHAN', kx, yr + 1.6, { charSpace: 0.4 }); this.f(doc, 'bold', 12); doc.text(rp(a.total), kx + rw - 3, yr + 1.9, { align: 'right' });
+    yr += 10.4;
+    const dibayar = num(a.dibayar), sisa = Math.max(0, num(a.total) - dibayar);
+    yr = this.baris2(doc, 'Sudah dibayar', rp(dibayar), kx, yr, rw, { warna: dibayar ? 'hijau' : 'tinta' });
+    yr = this.baris2(doc, 'Sisa tagihan', rp(sisa), kx, yr, rw, { warna: sisa ? 'merah' : 'hijau', ukuranNilai: 10 });
+    if (a.dpPersen) { this.c(doc, 't', 'abu'); this.f(doc, 'italic', 7.4); doc.text('DP ' + fmtNum(a.dpPersen) + '% = ' + rp(a.dpNominal) + ' · pelunasan ' + rp(num(a.total) - num(a.dpNominal)), kx + rw, yr, { align: 'right' }); yr += 4; }
+    /* kiri — pembayaran & ketentuan */
+    const bk = cfg.bank || {};
+    let yl = y;
+    const bankH = 25;
+    this.kotak(doc, X, yl, kw, bankH, { isi: 'ivory', garis: 'garis' });
+    this.label(doc, 'Pembayaran transfer', X + 5, yl + 6.2);
+    [['Bank', bk.bank], ['Atas nama', bk.atasNama], ['No. rekening', bk.noRek]].forEach((r, i) => { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 8); doc.text(r[0], X + 5, yl + 11.4 + i * 4.6); this.c(doc, 't', 'navy'); this.f(doc, 'bold', i === 2 ? 9.6 : 8.8); doc.text(String(r[1] || '-'), X + 28, yl + 11.4 + i * 4.6); });
+    yl += bankH + 5;
+    const ket = (cfg.ketentuan || []).map((k) => String(k).replace(/\{DP\}/g, fmtNum(a.dpPersen))).slice(0, 5);
+    if (ket.length) {
+      this.label(doc, 'Ketentuan', X, yl); yl += 4.2;
+      ket.forEach((k, i) => { this.c(doc, 't', 'emas'); this.f(doc, 'bold', 7.6); doc.text(String(i + 1) + '.', X, yl); const h = this.tulis(doc, k, X + 4.5, yl, kw - 5, { ukuran: 7.6, warna: 'abu', lh: 3.3 }); yl += h + 1; });
+    }
+    if (a.varian && a.varian.length) { yl += 2; this.label(doc, 'Request varian', X, yl); yl += 4.2; yl += this.tulis(doc, a.varian.map((v) => v.nama + ' ' + v.qty + ' cup').join(', '), X, yl, kw, { ukuran: 7.8, warna: 'tinta', lh: 3.4 }); }
+    y = Math.max(yl, yr) + 6;
+    if (cfg.terimaKasihInv) { this.c(doc, 't', 'navy'); this.f(doc, 'italic', 8.8); doc.text(doc.splitTextToSize(cfg.terimaKasihInv, LW - 70), X, y + 3); }
+    /* tanda tangan kanan bawah */
+    const yT = Math.max(y, H - 70);
+    this.ttd(doc, cfg, X + LW - 32, yT, { judul: 'Hormat kami,', tanggal: tgl(a.tanggalInvoice, 'd MMMM yyyy') });
+    if (a.batal) this.watermark(doc, 'DIBATALKAN', W, H);
+    this.kaki(doc, cfg, W, H, X);
     return doc;
   },
 
-  /* ======================= KWITANSI (A4 mendatar) ======================= */
+  /* ======================= KWITANSI (A4 mendatar, "modern luxury receipt") ======================= */
   async kwitansi(b, a, cfgIn) {
-    const cfg = this.cfg(cfgIn), doc = await this.baru({ format: 'a4', orientation: 'landscape' }), W = 297, H = 210, X = 14;
-    doc.setProperties({ title: 'Kwitansi ' + b.noKwitansi, subject: b.jenis + ' — ' + a.customer, author: cfg.appNama });
-    this.bingkai(doc, W, H);
-    /* kepala */
-    this.c(doc, 'f', 'navy'); doc.roundedRect(9, 9, W - 18, 30, 3, 3, 'F'); this.c(doc, 'd', 'emas'); doc.setLineWidth(0.6); doc.roundedRect(10.4, 10.4, W - 20.8, 27.2, 2.4, 2.4, 'S');
-    this.roda(doc, 26, 24, 11); this.roda(doc, W - 26, 24, 11);
-    this.c(doc, 't', 'emas'); this.f(doc, 'bold', 25, 'times'); doc.text(cfg.appNama.toUpperCase(), W / 2, 24.5, { align: 'center', charSpace: 0.8 });
-    if (cfg.tagline) { this.c(doc, 't', 'emasT'); this.f(doc, 'italic', 11, 'times'); doc.text(cfg.tagline, W / 2, 32.5, { align: 'center' }); }
-    /* judul & nomor */
-    this.pita(doc, 'KWITANSI PEMBAYARAN', 92, 45, { ukuran: 17, lebar: 118 });
-    this.kotak(doc, 186, 44.5, 97, 11);
-    this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 10); doc.text('No. Kwitansi :', 190, 51.6); this.f(doc, 'bold', 11); doc.text(b.noKwitansi, 279, 51.6, { align: 'right' });
-    /* kolom kiri */
-    const LX = X + 2, LV = LX + 40, LWv = 122;
-    let y = 70;
-    const garis = (yy, x1, x2) => { this.c(doc, 'd', 'abu'); doc.setLineWidth(0.2); doc.setLineDashPattern([0.8, 0.8], 0); doc.line(x1, yy, x2, yy); doc.setLineDashPattern([], 0); };
-    const label = (t, yy) => { this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 10.4, 'times'); doc.text(t, LX, yy); doc.text(':', LV - 3, yy); };
-    label('Telah diterima dari', y); this.c(doc, 't', 'navy'); this.f(doc, 'bold', 16, 'times'); doc.text(a.customer, LV, y + 0.4, { maxWidth: LWv }); garis(y + 2, LV, LV + LWv);
-    y += 13.5; label('Uang sejumlah', y);
-    this.c(doc, 'f', 'emas'); doc.roundedRect(LV - 1, y - 6.4, LWv * 0.7, 9.2, 1.6, 1.6, 'F'); this.c(doc, 't', 'navy'); this.f(doc, 'bold', 17, 'times'); doc.text(rp(b.nominal), LV + 3, y + 0.8);
-    y += 12.5; label('Terbilang', y);
-    const tb = doc.splitTextToSize(terbilang(b.nominal).toUpperCase(), LWv - 6); this.f(doc, 'bold', 10.4);
-    const tH = Math.max(1, doc.splitTextToSize(terbilang(b.nominal).toUpperCase(), LWv - 6).length) * 4.4 + 3;
-    this.c(doc, 'f', 'emasT'); doc.roundedRect(LV - 1, y - 4.6, LWv, tH, 1.4, 1.4, 'F'); this.c(doc, 't', 'navy'); this.f(doc, 'bold', 10.4); doc.text(tb, LV + 2, y);
-    y += tH + 5.5; label('Untuk pembayaran', y);
-    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 9.8); const ut = doc.splitTextToSize(String(b.untuk || '').toUpperCase(), LWv); doc.text(ut, LV, y); y += (ut.length - 1) * 4.2; garis(y + 1.8, LV, LV + LWv);
-    y += 10;
-    [['Nama Acara', a.namaAcara], ['Tanggal Acara', tgl(a.tanggalAcara, 'd MMM yyyy')], ['Lokasi Acara', a.lokasi || '-']].forEach((r) => {
-      this.c(doc, 'f', 'navy'); doc.roundedRect(LX, y - 3.6, 4.4, 4.4, 0.8, 0.8, 'F');
-      this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 10.4, 'times'); doc.text(r[0], LX + 6.4, y); doc.text(':', LV - 3, y);
-      this.c(doc, 't', 'navy'); this.f(doc, 'bold', 11.5, 'times'); doc.text(String(r[1]), LV, y, { maxWidth: LWv }); garis(y + 1.8, LV, LV + LWv); y += 9.4;
-    });
-    /* kolom kanan: rincian */
-    const RX = 186, RW = 97;
-    let yr = 62;
-    this.c(doc, 'f', 'navy'); doc.roundedRect(RX, yr, RW, 8, 1.4, 1.4, 'F'); this.c(doc, 't', 'emasT'); this.f(doc, 'bold', 10.4, 'times'); doc.text('RINCIAN PEMBAYARAN', RX + RW / 2, yr + 5.6, { align: 'center' });
+    const cfg = this.cfg(cfgIn), doc = await this.baru({ format: 'a4', orientation: 'landscape' }), W = 297, H = 210;
+    doc.setProperties({ title: 'Kwitansi ' + b.noKwitansi, subject: (b.jenis || '') + ' — ' + a.customer, author: cfg.appNama });
+    this.kertas(doc, W, H, 'kertasIvory');
+    /* bar aksen vertikal kiri */
+    this.c(doc, 'f', 'navy'); doc.rect(12, 14, 3.2, H - 28, 'F');
+    this.c(doc, 'f', 'emas'); doc.rect(16.6, 14, 1.1, H - 28, 'F');
+    const X = 26, XR = W - 16;
     const aktif = (a.bayar || []).filter((x) => !x.batal), idx = aktif.findIndex((x) => x.id === b.id);
-    const sebelum = aktif.slice(0, Math.max(0, idx)).reduce((s, x) => s + x.nominal, 0), sisa = Math.max(0, a.total - sebelum - b.nominal);
-    const rows = [['Total Tagihan', a.total]];
-    if (sebelum) rows.push(['Sudah dibayar sebelumnya', sebelum]);
-    rows.push(['Pembayaran ' + (b.jenis || ''), b.nominal], ['Sisa Pembayaran', sisa]);
-    doc.autoTable({ startY: yr + 8, margin: { left: RX }, tableWidth: RW, theme: 'grid', head: [['Keterangan', 'Jumlah']], body: rows.map((r) => [r[0], rp(r[1])]),
-      styles: { fontSize: 9.6, cellPadding: 1.8, textColor: this.W.tinta, lineColor: this.W.emas, lineWidth: 0.25, fontStyle: 'bold', fillColor: this.W.putih },
-      headStyles: { fillColor: this.W.emas, textColor: this.W.navy, halign: 'center', font: 'times' }, columnStyles: { 1: { halign: 'right', cellWidth: 38 } } });
-    yr = doc.lastAutoTable.finalY + 3;
-    this.c(doc, 'f', 'emas'); doc.roundedRect(RX, yr, RW, 9, 1.4, 1.4, 'F');
-    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 10.4, 'times'); doc.text('Status :', RX + 6, yr + 6.2);
-    const cek = (x, on, t) => { this.c(doc, 'f', 'putih'); this.c(doc, 'd', 'navy'); doc.setLineWidth(0.4); doc.rect(x, yr + 2.2, 5, 5, 'FD'); if (on) { this.c(doc, 'd', 'merah'); doc.setLineWidth(0.9); doc.line(x + 1, yr + 4.6, x + 2.2, yr + 6.2); doc.line(x + 2.2, yr + 6.2, x + 4.6, yr + 2.8); } this.c(doc, 't', 'navy'); this.f(doc, 'bold', 10); doc.text(t, x + 7, yr + 6.2); };
-    cek(RX + 30, sisa > 0, sisa > 0 && b.jenis === 'Cicilan' ? 'CICILAN' : 'DP'); cek(RX + 62, sisa <= 0, 'LUNAS');
-    yr += 15;
-    [['Metode Pembayaran', b.metode || '-'], ['Tanggal Pembayaran', tgl(b.tanggal, 'dd/MM/yyyy')]].forEach((r) => { this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 9.2); doc.text(r[0], RX, yr); doc.text(':', RX + 37, yr); this.c(doc, 't', 'navy'); this.f(doc, 'bold', 10.4, 'times'); doc.text(String(r[1]), RX + 41, yr); garis(yr + 1.4, RX + 40, RX + RW); yr += 6.6; });
-    yr += 3;
-    this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 10.4, 'times'); doc.text((cfg.kota || '') + ', ' + tgl(b.tanggal, 'dd MMMM yyyy'), RX + RW / 2, yr, { align: 'center' });
-    this.f(doc, 'normal', 9.2); doc.text('Penerima Pembayaran,', RX + RW / 2, yr + 4.6, { align: 'center' });
-    this.f(doc, 'bold', 9.6); doc.text(cfg.appNama.toUpperCase(), RX + RW / 2, yr + 9.2, { align: 'center' });
-    this.f(doc, 'bold', 11, 'times'); doc.text('(' + (cfg.ttdNama || '..............................') + ')', RX + RW / 2, yr + 27, { align: 'center' });
-    this.c(doc, 'd', 'emas'); doc.setLineWidth(0.3); doc.line(RX + RW / 2 - 28, yr + 28.6, RX + RW / 2 + 28, yr + 28.6);
+    const sebelum = aktif.slice(0, Math.max(0, idx)).reduce((s, x) => s + x.nominal, 0), sisa = Math.max(0, num(a.total) - sebelum - num(b.nominal));
+    const status = b.batal ? 'DIBATALKAN' : sisa <= 0 ? 'LUNAS' : b.jenis === 'DP' ? 'DP' : 'BELUM LUNAS';
+    let y = await this.kop(doc, cfg, { W, X, kanan: 16, judul: 'KWITANSI PEMBAYARAN', no: 'No. ' + b.noKwitansi, meta: ['Tanggal ' + tgl(b.tanggal, 'd MMMM yyyy')], status, logo: 26, kertas: 'kertasIvory' });
+    /* kolom kiri */
+    const LW = 160, RX = X + LW + 12, RW = XR - RX;
+    this.label(doc, 'Sudah terima dari', X, y + 2);
+    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 18); doc.text(doc.splitTextToSize(a.customer, LW)[0], X, y + 10.5);
+    this.garis(doc, X, y + 13.5, X + LW, 'garis', 0.3);
+    y += 21;
+    this.label(doc, 'Untuk pembayaran', X, y);
+    y += 5;
+    y += this.tulis(doc, b.untuk || '-', X, y, LW, { gaya: 'bold', ukuran: 10.4, warna: 'tinta', maks: 3, lh: 4.6 }) + 4;
+    /* terbilang */
+    this.f(doc, 'bolditalic', 10.2);
+    const tb = doc.splitTextToSize(terbilang(b.nominal).replace(/^\w/, (c) => c.toUpperCase()), LW - 14);
+    const th = tb.length * 4.6 + 12;
+    this.kotak(doc, X, y, LW, th, { isi: 'ivory', garis: 'garis', r: 2.6 });
+    this.label(doc, 'Terbilang', X + 6, y + 6);
+    this.c(doc, 't', 'navy'); this.f(doc, 'bolditalic', 10.2); doc.text(tb, X + 6, y + 11.6);
+    y += th + 7;
+    /* grid rincian 2×2 */
+    const cw = (LW - 6) / 2, chh = 15;
+    const sel = [['Metode', b.metode || '-'], ['Tanggal bayar', tgl(b.tanggal, 'd MMMM yyyy')], ['Acara', a.namaAcara + ' · ' + tgl(a.tanggalAcara, 'd MMM yyyy')], ['Sisa tagihan', rp(sisa)]];
+    sel.forEach((s, i) => {
+      const cx = X + (i % 2) * (cw + 6), cy = y + Math.floor(i / 2) * (chh + 4);
+      this.kotak(doc, cx, cy, cw, chh, { garis: 'garis', r: 2 });
+      this.label(doc, s[0], cx + 4.5, cy + 5.4, { ukuran: 6.2 });
+      this.c(doc, 't', i === 3 ? (sisa ? 'merah' : 'hijau') : 'navy'); this.f(doc, 'bold', 9.6); doc.text(doc.splitTextToSize(String(s[1]), cw - 9)[0], cx + 4.5, cy + 11.2);
+    });
+    /* kolom kanan: nominal utama */
+    let yr = 50;
+    this.c(doc, 'f', 'navy'); doc.roundedRect(RX, yr, RW, 30, 3, 3, 'F');
+    this.c(doc, 'f', 'emas'); doc.rect(RX, yr + 26.5, RW, 3.5, 'F'); this.c(doc, 'f', 'navy'); doc.rect(RX, yr + 24, RW, 3, 'F');
+    this.label(doc, 'Jumlah diterima', RX + 7, yr + 8.4, { warna: 'emasT' });
+    this.c(doc, 't', 'putih'); this.f(doc, 'bold', 22); doc.text(rp(b.nominal), RX + 7, yr + 19.6);
+    this.c(doc, 't', 'emasT'); this.f(doc, 'bold', 7.4); doc.text(String(b.jenis || 'Pembayaran').toUpperCase(), RX + RW - 7, yr + 8.4, { align: 'right', charSpace: 0.4 });
+    yr += 38;
+    yr = this.baris2(doc, 'Total tagihan', rp(a.total), RX, yr, RW);
+    if (sebelum) yr = this.baris2(doc, 'Dibayar sebelumnya', rp(sebelum), RX, yr, RW);
+    yr = this.baris2(doc, 'Pembayaran ini', rp(b.nominal), RX, yr, RW, { warna: 'hijau' });
+    this.garis(doc, RX, yr - 2.6, RX + RW, 'garis', 0.3);
+    yr = this.baris2(doc, 'Sisa tagihan', rp(sisa), RX, yr + 1.4, RW, { warna: sisa ? 'merah' : 'hijau', ukuranNilai: 10.4 });
+    /* tanda tangan penerima */
+    this.ttd(doc, cfg, RX + RW / 2, Math.max(yr + 8, H - 66), { judul: 'Penerima pembayaran,', tanggal: tgl(b.tanggal, 'd MMMM yyyy'), lebar: 56 });
     /* penutup */
-    const yb = H - 26;
-    this.c(doc, 'd', 'emas'); doc.setLineWidth(0.4); doc.line(LX, yb - 8, LV + LWv - 24, yb - 8); this.jangkar(doc, (LX + LV + LWv - 24) / 2, yb - 8.4, 6);
-    if (cfg.terimaKasihKw) { this.c(doc, 't', 'navy'); this.f(doc, 'bolditalic', 11, 'times'); doc.text(cfg.terimaKasihKw, LX, yb, { maxWidth: 165 }); }
-    this.motto(doc, cfg, LX, yb + 4, 150);
-    if (b.batal) { this.c(doc, 't', 'merah'); this.f(doc, 'bold', 46); doc.text('DIBATALKAN', W / 2, H / 2 + 10, { align: 'center', angle: 18 }); }
+    if (cfg.terimaKasihKw) { this.c(doc, 't', 'navy'); this.f(doc, 'italic', 9); doc.text(doc.splitTextToSize(cfg.terimaKasihKw, LW)[0], X, H - 22); }
+    if (b.batal) this.watermark(doc, 'DIBATALKAN', W, H);
+    this.kaki(doc, cfg, W, H, X, 16);
     return doc;
   },
 
   /* ======================= NOTA BELANJA (A5 tegak) ======================= */
   async notaBelanja(n) {
-    const cfg = this.cfg(), doc = await this.baru({ format: 'a5', orientation: 'portrait' }), W = 148, H = 210, X = 10, LW = W - 20;
+    const cfg = this.cfg(), doc = await this.baru({ format: 'a5', orientation: 'portrait' }), W = 148, H = 210, X = 11, LW = W - 2 * X;
     doc.setProperties({ title: 'Nota belanja ' + n.id, author: cfg.appNama });
-    this.bingkai(doc, W, H);
-    let y = this.kop(doc, cfg, { x: 7, y: 7, w: W - 14, h: 27, besar: 19 }) + 4;
-    y = this.pita(doc, 'NOTA BELANJA', W / 2, y, { ukuran: 12 }) + 4;
-    this.kotak(doc, X, y, LW, 21);
-    const meta = [['No. Nota', n.id], ['Tanggal', tgl(n.tanggal, 'EEEE, d MMM yyyy')], ['Tempat belanja', n.sumber || '-'], ['Pembayaran', n.metode || '-']];
-    meta.forEach((m, i) => { const cx = X + 4 + (i % 2) * LW / 2, cy = y + 6 + Math.floor(i / 2) * 9; this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7); doc.text(m[0], cx, cy); this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8.6); doc.text(doc.splitTextToSize(String(m[1]), LW / 2 - 8)[0], cx, cy + 4); });
-    y += 25;
-    doc.autoTable({ startY: y, margin: { left: X, right: X }, theme: 'grid', head: [['No', 'Barang', 'Jenis', 'Qty', 'Harga', 'Total']],
-      body: n.items.map((i, k) => [k + 1, i.nama, i.jenis, fmtDec(i.qty) + ' ' + i.satuan, rp(i.harga), rp(i.total)]),
-      styles: { fontSize: 7.6, cellPadding: 1.6, textColor: this.W.tinta, lineColor: this.W.emas, lineWidth: 0.2, fillColor: this.W.putih }, headStyles: { fillColor: this.W.navy, textColor: this.W.emasT, fontStyle: 'bold', halign: 'center' },
-      columnStyles: { 0: { halign: 'center', cellWidth: 8 }, 2: { cellWidth: 13 }, 3: { halign: 'right', cellWidth: 18 }, 4: { halign: 'right', cellWidth: 22 }, 5: { halign: 'right', cellWidth: 24, fontStyle: 'bold' } },
-      didDrawPage: (d) => { if (d.pageNumber > 1) { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7); doc.text(n.id + ' · lanjutan', X, 8); } } });
-    y = doc.lastAutoTable.finalY + 3;
-    if (y > H - 50) { doc.addPage(); this.bingkai(doc, W, H); y = 14; }
-    const bx = X + LW - 70;
-    const sum = [['Belanja bahan', n.bahan], ['Belanja alat (masuk aset)', n.alat]].filter((s) => s[1]);
-    sum.forEach((s) => { this.c(doc, 't', 'tinta'); this.f(doc, 'normal', 8); doc.text(s[0], bx, y + 3.6); doc.text(rp(s[1]), X + LW, y + 3.6, { align: 'right' }); y += 4.6; });
-    this.c(doc, 'f', 'navy'); doc.roundedRect(bx - 2, y + 0.6, 72, 7.4, 1.2, 1.2, 'F'); this.c(doc, 't', 'emasT'); this.f(doc, 'bold', 9.4, 'times'); doc.text('TOTAL NOTA', bx + 1, y + 5.4); this.c(doc, 't', 'emas'); doc.text(rp(n.total), X + LW - 2, y + 5.4, { align: 'right' });
-    y += 12;
-    if (n.catatan) { this.c(doc, 't', 'tinta'); this.f(doc, 'bold', 8); doc.text('Catatan:', X, y); this.f(doc, 'normal', 8); const L = doc.splitTextToSize(n.catatan, LW - 14); doc.text(L, X + 13, y); y += L.length * 3.4 + 2; }
-    this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7.4); doc.text('Dicatat oleh ' + (n.oleh || '-') + (n.dibuat ? ' · ' + tgl(n.dibuat, 'd MMM yyyy HH:mm') : '') + (n.diubah ? ' · diubah ' + (n.diubahOleh || '') : ''), X, y + 2);
-    if (n.batal) { this.c(doc, 't', 'merah'); this.f(doc, 'bold', 30); doc.text('DIBATALKAN', W / 2, H / 2, { align: 'center', angle: 20 }); this.f(doc, 'normal', 8); doc.text('Alasan: ' + (n.alasanBatal || '-'), W / 2, H / 2 + 10, { align: 'center', maxWidth: LW }); }
-    this.kaki(doc, cfg, W, H);
+    let y = await this.kop(doc, cfg, { W, X, y: 10, judul: 'NOTA BELANJA', no: n.id, meta: [tgl(n.tanggal, 'EEEE, d MMM yyyy')], status: n.batal ? 'DIBATALKAN' : '', logo: 17 });
+    /* meta */
+    const cw = (LW - 4) / 2;
+    [['Tempat belanja', n.sumber || '-'], ['Dibayar dengan', n.metode || '-']].forEach((m, i) => {
+      const cx = X + i * (cw + 4); this.kotak(doc, cx, y, cw, 12, { r: 1.8 });
+      this.label(doc, m[0], cx + 3.5, y + 4.6, { ukuran: 5.8 }); this.c(doc, 't', 'navy'); this.f(doc, 'bold', 8.4); doc.text(doc.splitTextToSize(String(m[1]), cw - 7)[0], cx + 3.5, y + 9.4);
+    });
+    y += 17;
+    const jenis = (j) => (j === 'Alat' ? 'Alat' : j === 'Bahan Ice' ? 'Ice' : 'Seduh');
+    doc.autoTable(this.gayaTabel({
+      startY: y, margin: { left: X, right: X }, head: [['Barang', 'Jenis', 'Qty', 'Harga', 'Total']],
+      body: n.items.map((i) => [{ content: i.nama + (i.jenis === 'Alat' && i.sumberKas ? '\n' + 'dari ' + i.sumberKas : ''), styles: { fontStyle: 'bold' } }, jenis(i.jenis), fmtDec(i.qty) + ' ' + i.satuan, rp(i.harga), { content: rp(i.total), styles: { fontStyle: 'bold' } }]),
+      styles: { font: this.F, fontSize: 7.6, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: this.W.tinta, lineWidth: 0, valign: 'middle' },
+      headStyles: { fillColor: this.W.navy, textColor: this.W.putih, fontStyle: 'bold', fontSize: 7.2 },
+      columnStyles: { 1: { cellWidth: 13 }, 2: { halign: 'right', cellWidth: 19 }, 3: { halign: 'right', cellWidth: 21 }, 4: { halign: 'right', cellWidth: 23 } },
+      didParseCell: (d) => { if (d.section === 'head' && d.column.index > 1) d.cell.styles.halign = 'right'; },
+      didDrawPage: (d) => { if (d.pageNumber > 1) { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7); doc.text(n.id + ' · lanjutan', X, 8); } }
+    }));
+    y = doc.lastAutoTable.finalY + 2;
+    this.garis(doc, X, y, X + LW, 'garis', 0.35);
+    y += 5;
+    if (y > H - 52) { doc.addPage(); this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7); doc.text(n.id + ' · lanjutan', X, 8); y = 16; }
+    const rx = X + LW - 70, rw = 70;
+    [['Bahan Seduh · Kas Seduh', n.bahanS], ['Bahan Ice · Kas Ice', n.bahanI], ['Alat (aset)' + (n.items.some((i) => i.jenis === 'Alat' && i.sumberKas === 'Dana Aset') ? ' · Dana Aset' : ''), n.alat]].filter((s) => s[1]).forEach((s) => { y = this.baris2(doc, s[0], rp(s[1]), rx, y, rw, { ukuran: 7.6, lh: 4.6 }); });
+    this.c(doc, 'f', 'emas'); doc.roundedRect(rx - 2.5, y - 3.6, rw + 2.5, 8.6, 1.8, 1.8, 'F');
+    this.c(doc, 't', 'navy'); this.f(doc, 'bold', 7.6); doc.text('TOTAL NOTA', rx, y + 1.6, { charSpace: 0.4 }); this.f(doc, 'bold', 10.4); doc.text(rp(n.total), rx + rw - 2.5, y + 1.8, { align: 'right' });
+    y += 11;
+    if (n.catatan) { this.label(doc, 'Catatan', X, y, { ukuran: 6 }); y += 4; y += this.tulis(doc, n.catatan, X, y, LW, { ukuran: 8, warna: 'tinta', lh: 3.5 }) + 2; }
+    this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7); doc.text(doc.splitTextToSize('Dicatat oleh ' + (n.oleh || '-') + (n.dibuat ? ' · ' + tgl(n.dibuat, 'd MMM yyyy HH:mm') : '') + (n.diubah ? ' · diubah ' + (n.diubahOleh || '') : ''), LW), X, y + 2);
+    if (n.batal) { this.watermark(doc, 'DIBATALKAN', W, H); this.c(doc, 't', 'merah'); this.f(doc, 'normal', 8); doc.text('Alasan: ' + (n.alasanBatal || '-'), W / 2, H - 22, { align: 'center', maxWidth: LW }); }
+    this.kaki(doc, cfg, W, H, X);
+    return doc;
+  },
+
+  /* ======================= LAPORAN TABEL (semua unduhan PDF laporan) =======================
+     bagian: [{ judul, sub, warna: 'emas'|'ice'|'navy', kolom, baris, ringkasan }] → disusun vertikal (atas → bawah) */
+  async laporan(judul, bagian, ringkasanAkhir, opsi = {}) {
+    const lebar = Math.max(...bagian.map((b) => b.kolom.length));
+    const cfg = this.cfg(), doc = await this.baru({ format: 'a4', orientation: opsi.landscape || lebar > 6 ? 'landscape' : 'portrait' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), X = 14;
+    doc.setProperties({ title: judul, author: cfg.appNama });
+    let y = await this.kop(doc, cfg, { W, X, y: 10, judul: 'LAPORAN', no: judul, meta: ['Dibuat ' + tgl(hariIni(), 'd MMMM yyyy') + ' ' + jamKini() + ' ' + ((Store.app || {}).zona || 'WITA') + (Store.me ? ' · ' + Store.me.nama : '')], logo: 18 });
+    const ICE = [47, 110, 143];
+    bagian.forEach((b, bi) => {
+      if (bagian.length > 1 || b.judul) {
+        if (y > H - 40) { doc.addPage(); y = 16; }
+        const w = b.warna === 'ice' ? ICE : b.warna === 'navy' ? this.W.navy : this.W.emas;
+        doc.setFillColor(w[0], w[1], w[2]); doc.rect(X, y - 4.2, 1.6, 6.4, 'F');
+        this.c(doc, 't', 'navy'); this.f(doc, 'bold', 11); doc.text(b.judul || '', X + 4, y + 0.6);
+        const wJ = doc.getTextWidth(b.judul || '');
+        if (b.sub) { this.c(doc, 't', 'abu'); this.f(doc, 'normal', 7.6); doc.text(b.sub, X + 4 + wJ + 3.5, y + 0.4); }
+        y += 4;
+      }
+      const kolom = b.kolom;
+      doc.autoTable(this.gayaTabel({
+        startY: y, margin: { left: X, right: X, top: 14, bottom: 18 },
+        head: [kolom.map((k) => k.l)], body: b.baris.length ? b.baris.map((r) => kolom.map((k) => (r._judul ? (k === kolom[0] ? { content: r._judul, colSpan: kolom.length, styles: { fontStyle: 'bold', fillColor: this.W.ivory, textColor: this.W.navy } } : null) : teksSel(k, r))).filter((c) => c !== null)) : [[{ content: 'Tidak ada data pada rentang ini.', colSpan: kolom.length, styles: { textColor: this.W.abu, fontStyle: 'italic' } }]],
+        styles: { font: this.F, fontSize: kolom.length > 9 ? 7 : 7.8, cellPadding: { top: 1.8, bottom: 1.8, left: 2.2, right: 2.2 }, textColor: this.W.tinta, lineWidth: 0, valign: 'middle' },
+        headStyles: { fillColor: b.warna === 'ice' ? ICE : this.W.navy, textColor: this.W.putih, fontStyle: 'bold', fontSize: kolom.length > 9 ? 6.8 : 7.4 },
+        columnStyles: Object.fromEntries(kolom.map((k, i) => [i, k.t === 'rp' || k.t === 'num' ? { halign: 'right' } : {}])),
+        didParseCell: (d) => { if (d.section === 'head' && (kolom[d.column.index] || {}).t && /rp|num/.test(kolom[d.column.index].t)) d.cell.styles.halign = 'right'; }
+      }));
+      y = doc.lastAutoTable.finalY + 4;
+      if (b.ringkasan && b.ringkasan.length) {
+        const rw = Math.min(110, W - 2 * X), rx = W - X - rw;
+        b.ringkasan.forEach((r) => { if (y > H - 22) { doc.addPage(); y = 16; } y = this.baris2(doc, String(r[0]), String(r[1]), rx, y + 1, rw, { ukuran: 8, lh: 4.6 }) - 1; });
+        y += 2;
+      }
+      y += bi < bagian.length - 1 ? 6 : 2;
+    });
+    if (ringkasanAkhir && ringkasanAkhir.length) {
+      if (y > H - 20 - ringkasanAkhir.length * 6) { doc.addPage(); y = 16; }
+      const rw = Math.min(120, W - 2 * X), rx = W - X - rw;
+      this.kotak(doc, rx - 4, y - 1, rw + 8, ringkasanAkhir.length * 5.4 + 6, { isi: 'ivory', garis: 'garis' });
+      y += 4.4;
+      ringkasanAkhir.forEach((r, i) => { y = this.baris2(doc, String(r[0]), String(r[1]), rx, y, rw, { ukuran: 8.4, lh: 5.4, warna: i === ringkasanAkhir.length - 1 ? 'navy' : 'tinta' }); });
+    }
+    this.kaki(doc, cfg, W, H, X);
     return doc;
   }
 };

@@ -5,37 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Minuman Rempah Pelaut</title>
   <meta name="description" content="Pencatatan penjualan harian, biaya operasional, belanja bahan & alat, pesanan acara, dan laba-rugi bulanan Minuman Rempah Pelaut, Tanjung Redeb, Berau.">
-  <meta name="theme-color" content="#F8FAFC">
+  <meta name="theme-color" content="#FBF6EB">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Rempah Pelaut">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="assets/logo-256.png" as="image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://script.googleusercontent.com">
   <link id="gfont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=2.0.0">
+  <script>
+    /* Tema diterapkan SEBELUM first paint (tanpa kedip tema bawaan): membaca tema terakhir yang tersimpan di perangkat ini.
+       Peta variabel sama dengan terapkanTema() di js/core.js. */
+    (function () {
+      var B = { primary: '#B87D3B', primaryHover: '#9A6429', secondary: '#0F1E2E', bg: '#FBF6EB', card: '#FFFDF8', text: '#0F1E2E', muted: '#6B5B45', border: '#E6D5B8', success: '#2D5A37', danger: '#B91C1C', warning: '#C97A16', radius: 14 };
+      var P = { primary: '--c-primary', primaryHover: '--c-primary-h', secondary: '--c-secondary', bg: '--c-bg', card: '--c-card', text: '--c-text', muted: '--c-muted', border: '--c-border', success: '--c-success', danger: '--c-danger', warning: '--c-warning' };
+      var s = null, t = B, d = document.documentElement, r = d.style, k;
+      try { s = JSON.parse(localStorage.getItem('rp:tema') || 'null'); } catch (e) { s = null; }
+      if (s && s.tema && s.tema.primary) { t = {}; for (k in B) t[k] = B[k]; for (k in s.tema) t[k] = s.tema[k]; }
+      for (k in P) if (/^#[0-9a-fA-F]{6}$/.test(String(t[k] || ''))) r.setProperty(P[k], t[k]);
+      r.setProperty('--s1', t.primary);
+      if (s && s.onPrimary) r.setProperty('--c-on-primary', s.onPrimary);
+      var rad = Math.max(6, Math.min(20, +t.radius || 14));
+      r.setProperty('--radius', rad + 'px'); r.setProperty('--radius-md', Math.round(rad * .75) + 'px'); r.setProperty('--radius-sm', Math.max(4, Math.round(rad * .625)) + 'px'); r.setProperty('--radius-xs', Math.max(3, Math.round(rad * .375)) + 'px'); r.setProperty('--radius-lg', (rad + 4) + 'px');
+      if (s && s.fontHead) r.setProperty('--font-head', s.fontHead);
+      if (s && s.fontBody) r.setProperty('--font-body', s.fontBody);
+      if (s && s.fontHref) { var f = document.getElementById('gfont'); if (f && f.href !== s.fontHref) f.href = s.fontHref; }
+      r.background = t.bg; r.colorScheme = 'light';
+      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t.bg);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=2.1.0">
 </head>
 <body>
   <div class="boot-screen" id="boot-screen">
     <div class="loader-box" style="box-shadow:none;background:transparent;border:0">
-      <div class="loader-art"><div class="ring"></div></div>
+      <div class="loader-art boot-logo"><div class="ring"></div><img src="assets/logo-256.png" alt="" width="88" height="88"></div>
       <div class="loader-text">Menyiapkan aplikasi…</div>
     </div>
   </div>
   <noscript><p style="padding:24px;text-align:center">Aplikasi ini membutuhkan JavaScript.</p></noscript>
-  <script src="js/config.js?v=2.0.0"></script>
-  <script src="js/core.js?v=2.0.0"></script>
-  <script src="js/gerak.js?v=2.0.0"></script>
-  <script src="js/charts.js?v=2.0.0"></script>
-  <script src="js/app.js?v=2.0.0"></script>
-  <script src="js/dokumen.js?v=2.0.0"></script>
-  <script src="js/pages-catat.js?v=2.0.0"></script>
-  <script src="js/pages-keuangan.js?v=2.0.0"></script>
-  <script src="js/pages-belanja.js?v=2.0.0"></script>
-  <script src="js/pages-acara.js?v=2.0.0"></script>
-  <script src="js/pages-admin.js?v=2.0.0"></script>
+  <script src="js/config.js?v=2.1.0"></script>
+  <script src="js/core.js?v=2.1.0"></script>
+  <script src="js/gerak.js?v=2.1.0"></script>
+  <script src="js/charts.js?v=2.1.0"></script>
+  <script src="js/app.js?v=2.1.0"></script>
+  <script src="js/dokumen.js?v=2.1.0"></script>
+  <script src="js/pages-catat.js?v=2.1.0"></script>
+  <script src="js/pages-keuangan.js?v=2.1.0"></script>
+  <script src="js/pages-belanja.js?v=2.1.0"></script>
+  <script src="js/pages-acara.js?v=2.1.0"></script>
+  <script src="js/pages-admin.js?v=2.1.0"></script>
+  <script src="js/pages-dana.js?v=2.1.0"></script>
 </body>
 </html>

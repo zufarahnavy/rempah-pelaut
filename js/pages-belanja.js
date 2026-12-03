@@ -18,6 +18,13 @@ function unggahFotoUI(jenis, id, onUrl, opt = {}) {
   };
   inp.click();
 }
+/* Jenis belanja v2.1: Bahan Seduh (Kas Seduh) · Bahan Ice (Kas Ice) · Alat (aset; dibayar dari Kas Seduh / Kas Ice / Dana Aset) */
+const JENIS_BLJ = ['Bahan Seduh', 'Bahan Ice', 'Alat'];
+const SUMBER_KAS = ['Kas Seduh', 'Kas Ice', 'Dana Aset'];
+const jenisBlj = (j) => (j === 'Alat' ? 'Alat' : j === 'Bahan Ice' ? 'Bahan Ice' : 'Bahan Seduh');
+const badgeJenisBlj = (j) => { j = jenisBlj(j); return `<span class="badge ${j === 'Alat' ? 'info' : j === 'Bahan Ice' ? 'ice' : 'seduh'} plain">${j}</span>`; };
+const LABEL_STATUS_DANA = { Menunggu_Persetujuan: ['Menunggu 2 owner', 'warning'], Disetujui_1: ['Disetujui 1 dari 2', 'warning'], Disetujui_Penuh: ['Disetujui penuh', 'success'], Ditolak: ['Ditolak owner', 'danger'], Dibatalkan: ['Dibatalkan', 'plain'] };
+const badgeDana = (st) => { const x = LABEL_STATUS_DANA[st]; return x ? `<span class="badge ${x[1]}">${x[0]}</span>` : ''; };
 /* angka desimal ≥ 0 dari input (kg, liter…) */
 function angkaDesimal(v) { const s = String(v === undefined || v === null ? '' : v).trim().replace(',', '.'); if (s === '') return NaN; const x = Number(s); return isFinite(x) ? x : NaN; }
 /* Buat & tampilkan PDF (pratinjau di aplikasi, lalu unduh / cetak) */
@@ -37,17 +44,18 @@ Pages.belanja = {
     const metodeList = () => ['Kas Lapak'].concat((Store.opsi || {}).metodeSemua || ['Tunai', 'Transfer']).filter((v, i, a) => a.indexOf(v) === i);
     const satuanList = () => (Store.opsi || {}).satuan || ['kg', 'pcs', 'unit'];
     const katAset = () => (Store.opsi || {}).kategoriAset || ['Peralatan'];
-    const barisKosong = (jenis = 'Bahan') => ({ jenis, nama: '', qty: '', satuan: '', harga: 0, kategoriAset: '' });
-    const draftBaru = () => ({ id: '', tanggal: hariIni(), sumber: '', metode: 'Kas Lapak', catatan: '', baris: [barisKosong(), barisKosong(), barisKosong()] });
-    let draft = (() => { try { const x = JSON.parse(localStorage.getItem(KUNCI) || 'null'); return x && x.baris ? x : draftBaru(); } catch (e) { return draftBaru(); } })();
+    const barisKosong = (jenis = 'Bahan Seduh') => ({ jenis: jenisBlj(jenis), nama: '', qty: '', satuan: '', harga: 0, kategoriAset: '' });
+    const draftBaru = () => ({ id: '', tanggal: hariIni(), sumber: '', metode: 'Kas Lapak', catatan: '', sumberKas: 'Kas Seduh', baris: [barisKosong(), barisKosong(), barisKosong()] });
+    let draft = (() => { try { const x = JSON.parse(localStorage.getItem(KUNCI) || 'null'); if (x && x.baris) { x.baris.forEach((b) => { b.jenis = jenisBlj(b.jenis); }); x.sumberKas = SUMBER_KAS.includes(x.sumberKas) ? x.sumberKas : 'Kas Seduh'; return x; } return draftBaru(); } catch (e) { return draftBaru(); } })();
     const simpanDraft = () => { try { localStorage.setItem(KUNCI, JSON.stringify(draft)); } catch (e) { } };
     const bolehUbah = (n) => !n.batal && (Store.bolehDataLain() || milikSaya(n));
     const bolehBatal = (n) => !n.batal && (Store.bolehDataLain() || (milikSaya(n) && Store.aturan.batalSendiri));
     const isi = (b) => !!String(b.nama || '').trim();
     const totalBaris = (b) => Math.round(Math.max(0, angkaDesimal(b.qty) || 0) * num(b.harga));
-    const hitung = () => { const t = { bahan: 0, alat: 0, n: 0 }; draft.baris.filter(isi).forEach((b) => { const v = totalBaris(b); if (b.jenis === 'Alat') t.alat += v; else t.bahan += v; t.n++; }); t.total = t.bahan + t.alat; return t; };
+    const hitung = () => { const t = { bahan: 0, bahanS: 0, bahanI: 0, alat: 0, n: 0 }; draft.baris.filter(isi).forEach((b) => { const v = totalBaris(b); if (b.jenis === 'Alat') t.alat += v; else { t.bahan += v; if (b.jenis === 'Bahan Ice') t.bahanI += v; else t.bahanS += v; } t.n++; }); t.total = t.bahan + t.alat; return t; };
+    const adaAlat = () => draft.baris.some((b) => isi(b) && b.jenis === 'Alat');
 
-    el.innerHTML = `${kepala({ judul: 'Belanja bahan & alat', desc: 'Catat nota belanja pasar atau toko. Bahan mengurangi laba bulan berjalan; alat otomatis masuk Aset inventaris. Tidak perlu tanda tangan.', acts: `<div id="tabs"></div>` })}<div id="isi"></div>`;
+    el.innerHTML = `${kepala({ judul: 'Belanja bahan & alat', desc: 'Catat nota belanja pasar atau toko. Bahan Seduh memotong Kas Seduh Hangat, Bahan Ice memotong Kas Varian Ice; alat otomatis masuk Aset inventaris.', acts: `<div id="tabs"></div>` })}<div id="isi"></div>`;
     $('#tabs', el).innerHTML = segHTML([{ v: 'catat', i: 'plus', l: 'Catat nota' }, { v: 'daftar', i: 'list', l: 'Daftar per hari' }], tab);
     pasangSeg($('#tabs .seg', el), (v) => { tab = v; history.replaceState(null, '', '#/belanja' + (v === 'daftar' ? '?tab=daftar' : '')); gambar(); });
     const wadah = $('#isi', el);
@@ -66,7 +74,7 @@ Pages.belanja = {
               <div class="field"><label>Dibayar dengan</label><select class="input" id="b-metode">${metodeList().map((m) => `<option ${m === draft.metode ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
               <div class="field"><label>Catatan <span class="hint">opsional</span></label><input class="input" id="b-cat" placeholder="mis. stok untuk 3 hari" value="${esc(draft.catatan)}"></div>
             </div>
-            <div class="card-head mt-16"><div><h3>Daftar barang</h3><div class="sub">Ketik nama barang — harga & satuan terakhir terisi otomatis</div></div><div class="row gap-8"><button class="btn sm" data-tambah="Bahan">${ic('plus', 'sm')}Bahan</button><button class="btn sm" data-tambah="Alat">${ic('plus', 'sm')}Alat</button></div></div>
+            <div class="card-head mt-16"><div><h3>Daftar barang</h3><div class="sub">Ketik nama barang — harga & satuan terakhir terisi otomatis</div></div><div class="row wrap gap-8"><button class="btn sm" data-tambah="Bahan Seduh">${ic('plus', 'sm')}Bahan Seduh</button><button class="btn sm" data-tambah="Bahan Ice">${ic('plus', 'sm')}Bahan Ice</button><button class="btn sm" data-tambah="Alat">${ic('plus', 'sm')}Alat</button></div></div>
             <div class="table-wrap"><table class="tbl cards blj" id="blj"><thead><tr><th style="width:96px">Jenis</th><th style="min-width:190px">Barang</th><th style="width:84px">Qty</th><th style="width:96px">Satuan</th><th style="width:140px">Harga satuan</th><th class="r" style="width:110px">Total</th><th style="width:44px"></th></tr></thead><tbody>${draft.baris.map((b, i) => barisHTML(b, i)).join('')}</tbody></table></div>
             <datalist id="dl-brg">${saran.map((s) => `<option value="${esc(s.nama)}">${esc(s.jenis)} · ${esc(s.satuan)} · ${rp(s.harga)}</option>`).join('')}</datalist>
             <datalist id="dl-sat">${satuanList().map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
@@ -74,24 +82,25 @@ Pages.belanja = {
           </div>
           <div class="stack">
             <div class="card sticky-side"><h3>Ringkasan nota</h3>
-              <div class="mt-12"><div class="sum-row"><span>Barang</span><span class="v" id="s-n">${t.n} baris</span></div><div class="sum-row"><span>Belanja bahan</span><span class="v" id="s-bahan">${rp(t.bahan)}</span></div><div class="sum-row"><span>Belanja alat <span class="xs muted">→ aset</span></span><span class="v" id="s-alat">${rp(t.alat)}</span></div></div>
+              <div class="mt-12"><div class="sum-row"><span>Barang</span><span class="v" id="s-n">${t.n} baris</span></div><div class="sum-row"><span class="row gap-6"><i class="lini-dot"></i>Bahan Seduh <span class="xs muted">Kas Seduh</span></span><span class="v" id="s-bs">${rp(t.bahanS)}</span></div><div class="sum-row"><span class="row gap-6"><i class="lini-dot ice"></i>Bahan Ice <span class="xs muted">Kas Ice</span></span><span class="v" id="s-bi">${rp(t.bahanI)}</span></div><div class="sum-row"><span>Belanja alat <span class="xs muted">→ aset</span></span><span class="v" id="s-alat">${rp(t.alat)}</span></div></div>
+              <div class="field mt-12 ${adaAlat() ? '' : 'hidden'}" id="sk-wrap"><label>Alat dibayar dari</label><select class="input" id="b-sk">${SUMBER_KAS.map((k) => `<option ${k === draft.sumberKas ? 'selected' : ''}>${k}</option>`).join('')}</select><div class="xs muted mt-4" id="sk-ket">${draft.sumberKas === 'Dana Aset' ? 'Otomatis diajukan ke Dana Aset — sah setelah disetujui 2 owner (dengan PIN).' : 'Memotong ' + esc(draft.sumberKas) + ' pada tanggal belanja (tidak mengurangi laba).'}</div></div>
               <div class="big-total mt-12"><div><b>Total nota</b></div><span class="v" id="s-total">${rp(t.total)}</span></div>
               <button class="btn primary block lg mt-12" data-act="preview">${ic('eye', 'sm')}Lihat preview</button>
               <button class="link-btn xs mt-8" data-act="kosongkan">Kosongkan isian</button></div>
-            <div class="card"><div class="row gap-8 top"><span class="icon-box s">${ic('info', 'sm')}</span><div class="small muted"><b style="color:var(--c-text)">Bahan</b>: rempah, madu, gula, kemasan, gas — dihitung sebagai pengeluaran bulan ini.<br><b style="color:var(--c-text)">Alat</b>: panci, termos, kompor, dll. — tidak mengurangi laba, otomatis tercatat di Aset inventaris.</div></div></div>
+            <div class="card"><div class="row gap-8 top"><span class="icon-box s">${ic('info', 'sm')}</span><div class="small muted"><b style="color:var(--c-text)">Bahan Seduh</b>: rempah, madu, gula, cup, gas — memotong Kas Seduh Hangat.<br><b style="color:var(--c-text)">Bahan Ice</b>: botol, segel, es, sirup khusus Ice — memotong Kas Varian Ice.<br><b style="color:var(--c-text)">Alat</b>: panci, termos, cooler, dll. — tidak mengurangi laba, otomatis tercatat di Aset inventaris.</div></div></div>
           </div>
         </div></div>`;
     };
     const barisHTML = (b, i) => `<tr data-i="${i}" class="${b.jenis === 'Alat' ? 'alat' : ''}">
-      <td data-l="Jenis"><select class="input sm" data-f="jenis" aria-label="Jenis"><option ${b.jenis !== 'Alat' ? 'selected' : ''}>Bahan</option><option ${b.jenis === 'Alat' ? 'selected' : ''}>Alat</option></select></td>
+      <td data-l="Jenis"><select class="input sm" data-f="jenis" aria-label="Jenis">${JENIS_BLJ.map((j) => `<option ${j === jenisBlj(b.jenis) ? 'selected' : ''}>${j}</option>`).join('')}</select></td>
       <td data-l="Barang" class="main-cell"><input class="input sm" data-f="nama" list="dl-brg" placeholder="${b.jenis === 'Alat' ? 'mis. Termos 12 L' : 'mis. Jahe merah'}" value="${esc(b.nama)}" aria-label="Nama barang">${b.jenis === 'Alat' ? `<select class="input sm mt-4" data-f="kategoriAset" aria-label="Kategori aset">${katAset().map((k) => `<option ${k === b.kategoriAset ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>` : ''}</td>
       <td data-l="Qty"><input class="input sm" data-f="qty" inputmode="decimal" placeholder="0" value="${esc(b.qty)}" aria-label="Jumlah"></td>
       <td data-l="Satuan"><input class="input sm" data-f="satuan" list="dl-sat" placeholder="${b.jenis === 'Alat' ? 'unit' : 'kg'}" value="${esc(b.satuan)}" aria-label="Satuan"></td>
       <td data-l="Harga"><div class="input-rp sm"><span>Rp</span><input class="input sm" data-f="harga" inputmode="numeric" placeholder="0" value="${b.harga ? fmtNum(b.harga) : ''}" aria-label="Harga satuan"></div></td>
       <td data-l="Total" class="r tnum strong" data-tot>${totalBaris(b) ? rp(totalBaris(b)) : '<span class="muted">—</span>'}</td>
       <td class="r" data-l=""><button class="btn ghost icon-only sm" data-hapus="${i}" aria-label="Hapus baris">${ic('trash', 'sm')}</button></td></tr>`;
-    const segarRingkas = () => { const t = hitung(), s = (id, v) => { const e = $(id, wadah); if (e) e.textContent = v; }; s('#s-n', t.n + ' baris'); s('#s-bahan', rp(t.bahan)); s('#s-alat', rp(t.alat)); s('#s-total', rp(t.total)); };
-    const bacaMeta = () => { const g = (id) => $(id, wadah); if (!g('#b-tgl')) return; draft.tanggal = g('#b-tgl').value || hariIni(); draft.sumber = g('#b-sumber').value.trim(); draft.metode = g('#b-metode').value; draft.catatan = g('#b-cat').value.trim(); };
+    const segarRingkas = () => { const t = hitung(), s = (id, v) => { const e = $(id, wadah); if (e) e.textContent = v; }; s('#s-n', t.n + ' baris'); s('#s-bs', rp(t.bahanS)); s('#s-bi', rp(t.bahanI)); s('#s-alat', rp(t.alat)); s('#s-total', rp(t.total)); const w = $('#sk-wrap', wadah); if (w) w.classList.toggle('hidden', !adaAlat()); };
+    const bacaMeta = () => { const g = (id) => $(id, wadah); if (!g('#b-tgl')) return; draft.tanggal = g('#b-tgl').value || hariIni(); draft.sumber = g('#b-sumber').value.trim(); draft.metode = g('#b-metode').value; draft.catatan = g('#b-cat').value.trim(); if (g('#b-sk')) draft.sumberKas = g('#b-sk').value; };
     const validasi = () => {
       bacaMeta();
       if (!draft.tanggal || draft.tanggal > hariIni()) return 'Tanggal belanja tidak boleh melebihi hari ini.';
@@ -108,14 +117,15 @@ Pages.belanja = {
     const notaDraft = () => {
       const items = draft.baris.filter(isi).map((b) => ({ jenis: b.jenis, nama: b.nama.trim(), qty: angkaDesimal(b.qty), satuan: b.satuan || (b.jenis === 'Alat' ? 'unit' : 'pcs'), harga: num(b.harga), total: totalBaris(b), kategoriAset: b.jenis === 'Alat' ? (b.kategoriAset || katAset()[0]) : '' }));
       const t = hitung();
-      return { id: draft.id || '(nomor dibuat saat disimpan)', tanggal: draft.tanggal, sumber: draft.sumber, metode: draft.metode, catatan: draft.catatan, oleh: Store.me.nama, items, bahan: t.bahan, alat: t.alat, total: t.total };
+      items.forEach((i) => { i.sumberKas = i.jenis === 'Alat' ? draft.sumberKas : i.jenis === 'Bahan Ice' ? 'Kas Ice' : 'Kas Seduh'; });
+      return { id: draft.id || '(nomor dibuat saat disimpan)', tanggal: draft.tanggal, sumber: draft.sumber, metode: draft.metode, catatan: draft.catatan, oleh: Store.me.nama, items, bahan: t.bahan, bahanS: t.bahanS, bahanI: t.bahanI, alat: t.alat, alatDana: draft.sumberKas === 'Dana Aset' ? t.alat : 0, sumberKasAlat: t.alat ? draft.sumberKas : '', total: t.total };
     };
     /* ---------- langkah 2: preview ---------- */
     const notaHTML = (n, opt = {}) => `<div class="nota-pv ${n.batal ? 'batal' : ''}">
       <div class="np-head"><div><div class="np-brand">${esc((Store.app || {}).nama || '')}</div><div class="xs">${esc((Store.app || {}).lokasi || '')}</div></div><div class="np-title">NOTA BELANJA</div></div>
       <div class="np-meta"><div><span>No. nota</span><b>${esc(n.id)}</b></div><div><span>Tanggal</span><b>${tgl(n.tanggal, 'EEEE, d MMM yyyy')}</b></div><div><span>Tempat</span><b>${esc(n.sumber || '—')}</b></div><div><span>Dibayar dengan</span><b>${esc(n.metode || '—')}</b></div></div>
-      <div class="table-wrap"><table class="tbl compact"><thead><tr><th>Barang</th><th>Jenis</th><th class="r">Qty</th><th class="r">Harga</th><th class="r">Total</th></tr></thead><tbody>${n.items.map((i) => `<tr><td><b>${esc(i.nama)}</b>${i.jenis === 'Alat' && i.kategoriAset ? `<div class="xs muted">Aset · ${esc(i.kategoriAset)}</div>` : ''}</td><td>${badgeStatus(i.jenis)}</td><td class="r tnum">${fmtDec(i.qty)} ${esc(i.satuan)}</td><td class="r tnum">${rp(i.harga)}</td><td class="r tnum strong">${rp(i.total)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="np-sum">${n.bahan ? `<div class="sum-row"><span>Belanja bahan</span><span class="v">${rp(n.bahan)}</span></div>` : ''}${n.alat ? `<div class="sum-row"><span>Belanja alat (masuk aset)</span><span class="v">${rp(n.alat)}</span></div>` : ''}<div class="big-total"><div><b>Total nota</b></div><span class="v">${rp(n.total)}</span></div></div>
+      <div class="table-wrap"><table class="tbl compact"><thead><tr><th>Barang</th><th>Jenis</th><th class="r">Qty</th><th class="r">Harga</th><th class="r">Total</th></tr></thead><tbody>${n.items.map((i) => `<tr><td><b>${esc(i.nama)}</b>${i.jenis === 'Alat' ? `<div class="xs muted">Aset${i.kategoriAset ? ' · ' + esc(i.kategoriAset) : ''} · dari ${esc(i.sumberKas || n.sumberKasAlat || 'Kas Seduh')}</div>` : ''}</td><td>${badgeJenisBlj(i.jenis)}</td><td class="r tnum">${fmtDec(i.qty)} ${esc(i.satuan)}</td><td class="r tnum">${rp(i.harga)}</td><td class="r tnum strong">${rp(i.total)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="np-sum">${n.bahanS ? `<div class="sum-row"><span>Bahan Seduh (Kas Seduh)</span><span class="v">${rp(n.bahanS)}</span></div>` : ''}${n.bahanI ? `<div class="sum-row"><span>Bahan Ice (Kas Ice)</span><span class="v">${rp(n.bahanI)}</span></div>` : ''}${n.alat ? `<div class="sum-row"><span>Belanja alat (masuk aset)${n.alatDana ? ` · Dana Aset ${badgeDana(n.statusDana || 'Menunggu_Persetujuan')}` : ''}</span><span class="v">${rp(n.alat)}</span></div>` : ''}<div class="big-total"><div><b>Total nota</b></div><span class="v">${rp(n.total)}</span></div></div>
       ${n.catatan ? `<p class="small mt-8"><b>Catatan:</b> ${esc(n.catatan)}</p>` : ''}
       <p class="xs muted mt-8">Dicatat oleh ${esc(n.oleh || '-')}${opt.waktu ? ' · ' + esc(opt.waktu) : ''}</p></div>`;
     const preview = () => {
@@ -123,7 +133,7 @@ Pages.belanja = {
       wadah.innerHTML = `<div class="grid g-main-l"><div class="card">${notaHTML(n)}</div>
         <div class="stack"><div class="card"><h3>Periksa sebelum disimpan</h3><p class="small muted mt-4">Masih ada yang kurang atau salah? Kembali untuk mengubah, menambah, atau mengurangi barang.</p>
           <div class="col gap-8 mt-12"><button class="btn primary lg block" data-act="simpan">${ic('check', 'sm')}${draft.id ? 'Simpan perubahan' : 'Simpan nota'}</button><button class="btn block" data-act="kembali">${ic('arr-l', 'sm')}Ubah / tambah / kurangi</button></div></div>
-          ${n.alat ? `<div class="notice info">${ic('stall')}<div class="small">${n.items.filter((i) => i.jenis === 'Alat').length} alat akan ${draft.id ? 'diperbarui di' : 'ditambahkan ke'} <b>Aset inventaris</b>.</div></div>` : ''}</div></div>`;
+          ${n.alat ? `<div class="notice info">${ic('stall')}<div class="small">${n.items.filter((i) => i.jenis === 'Alat').length} alat akan ${draft.id ? 'diperbarui di' : 'ditambahkan ke'} <b>Aset inventaris</b>${n.alatDana ? ` dan <b>${rp(n.alatDana)}</b> diajukan ke <b>Dana Aset</b> (perlu persetujuan 2 owner)` : `, dibayar dari <b>${esc(draft.sumberKas)}</b>`}.</div></div>` : ''}</div></div>`;
     };
     /* ---------- langkah 3: tersimpan ---------- */
     const selesai = () => {
@@ -134,7 +144,7 @@ Pages.belanja = {
     };
     const simpan = async (btn) => {
       const n = notaDraft();
-      const d = { tanggal: draft.tanggal, sumber: draft.sumber, metode: draft.metode, catatan: draft.catatan, items: n.items.map((i) => ({ jenis: i.jenis, nama: i.nama, qty: i.qty, satuan: i.satuan, harga: i.harga, kategoriAset: i.kategoriAset })) };
+      const d = { tanggal: draft.tanggal, sumber: draft.sumber, metode: draft.metode, catatan: draft.catatan, sumberKas: draft.sumberKas, items: n.items.map((i) => ({ jenis: i.jenis, nama: i.nama, qty: i.qty, satuan: i.satuan, harga: i.harga, kategoriAset: i.kategoriAset, sumberKas: i.sumberKas })) };
       if (draft.id) d.id = draft.id;
       const r = await tulis(draft.id ? 'belanja.ubah' : 'belanja.simpan', d, { btn, teks: 'Menyimpan nota belanja…', pinSub: 'Mengubah nota belanja perlu PIN Anda.' });
       if (!r.success) return;
@@ -162,13 +172,13 @@ Pages.belanja = {
     const daftarIsi = () => {
       const box = $('#dl', wadah); if (!box || !dataList) return;
       const L = dataList.filter((n) => !cari || (n.id + ' ' + n.sumber + ' ' + n.oleh + ' ' + n.catatan + ' ' + n.items.map((i) => i.nama).join(' ')).toLowerCase().includes(cari));
-      const aktif = L.filter((n) => !n.batal), bahan = aktif.reduce((a, n) => a + n.bahan, 0), alat = aktif.reduce((a, n) => a + n.alat, 0);
+      const aktif = L.filter((n) => !n.batal), bahan = aktif.reduce((a, n) => a + n.bahan, 0), alat = aktif.reduce((a, n) => a + n.alat, 0), bahanS = aktif.reduce((a, n) => a + (n.bahanS || 0), 0), bahanI = aktif.reduce((a, n) => a + (n.bahanI || 0), 0);
       const per = {}; L.forEach((n) => { (per[n.tanggal] = per[n.tanggal] || []).push(n); });
       const hari = Object.keys(per).sort().reverse();
-      box.innerHTML = `<div class="grid g-4 kpis">${kpiHTML({ label: 'Belanja bahan', ikon: 'bag', cls: 'accent', val: rp(bahan), foot: tgl(rentang.dari, 'd MMM') + ' – ' + tgl(rentang.sampai, 'd MMM yyyy') })}${kpiHTML({ label: 'Belanja alat', ikon: 'stall', val: rp(alat), foot: 'masuk aset inventaris' })}${kpiHTML({ label: 'Jumlah nota', ikon: 'receipt', val: fmtNum(aktif.length), foot: hari.length + ' hari belanja' })}${kpiHTML({ label: 'Rata-rata per hari belanja', ikon: 'calendar', val: rp(hari.length ? (bahan + alat) / hari.length : 0), foot: 'bahan + alat' })}</div>
+      box.innerHTML = `<div class="grid g-4 kpis">${kpiHTML({ label: 'Bahan Seduh', ikon: 'bag', cls: 'accent', val: rp(bahanS), foot: 'Kas Seduh · ' + tgl(rentang.dari, 'd MMM') + ' – ' + tgl(rentang.sampai, 'd MMM') })}${kpiHTML({ label: 'Bahan Ice', ikon: 'drop', val: rp(bahanI), foot: 'Kas Varian Ice' })}${kpiHTML({ label: 'Belanja alat', ikon: 'stall', val: rp(alat), foot: 'masuk aset inventaris' })}${kpiHTML({ label: 'Jumlah nota', ikon: 'receipt', val: fmtNum(aktif.length), foot: hari.length + ' hari belanja · total ' + rp(bahan + alat) })}</div>
         ${hari.length ? hari.map((t) => { const ns = per[t], ak = ns.filter((n) => !n.batal); return `<div class="card blj-hari"><div class="card-head"><div><h3>${tgl(t, 'EEEE, d MMMM yyyy')}</h3><div class="sub">${ak.length} nota${ak.some((n) => n.alat) ? ' · alat ' + rp(ak.reduce((a, n) => a + n.alat, 0)) : ''}</div></div><b class="tnum">${rp(ak.reduce((a, n) => a + n.total, 0))}</b></div>
-          ${ns.map((n) => `<details class="nota-li ${n.batal ? 'batal' : ''}"><summary><span class="icon-box s ${n.alat ? 'info' : ''}">${ic(n.alat && !n.bahan ? 'stall' : 'bag', 'sm')}</span><div class="grow" style="min-width:0"><div class="t"><b>${esc(n.id)}</b> · ${esc(n.sumber || 'Tanpa tempat')} ${n.batal ? badgeStatus('Dibatalkan') : ''}</div><div class="s truncate">${esc(n.items.map((i) => i.nama + ' ' + fmtDec(i.qty) + ' ' + i.satuan).join(', '))}</div></div><b class="tnum ${n.batal ? 'coret' : ''}">${rp(n.total)}</b>${ic('chev-d', 'sm chev')}</summary>
-            <div class="nota-body"><div class="table-wrap"><table class="tbl compact"><thead><tr><th>Barang</th><th>Jenis</th><th class="r">Qty</th><th class="r">Harga</th><th class="r">Total</th></tr></thead><tbody>${n.items.map((i) => `<tr><td>${esc(i.nama)}${i.idAset ? ` <a class="xs" href="#/aset?q=${esc(i.idAset)}">${esc(i.idAset)}</a>` : ''}</td><td>${badgeStatus(i.jenis)}</td><td class="r tnum">${fmtDec(i.qty)} ${esc(i.satuan)}</td><td class="r tnum">${rp(i.harga)}</td><td class="r tnum">${rp(i.total)}</td></tr>`).join('')}</tbody></table></div>
+          ${ns.map((n) => `<details class="nota-li ${n.batal ? 'batal' : ''}"><summary><span class="icon-box s ${n.alat ? 'info' : ''}">${ic(n.alat && !n.bahan ? 'stall' : 'bag', 'sm')}</span><div class="grow" style="min-width:0"><div class="t"><b>${esc(n.id)}</b> · ${esc(n.sumber || 'Tanpa tempat')} ${n.batal ? badgeStatus('Dibatalkan') : ''}${!n.batal && n.alatDana ? ' ' + badgeDana(n.statusDana) : ''}</div><div class="s truncate">${esc(n.items.map((i) => i.nama + ' ' + fmtDec(i.qty) + ' ' + i.satuan).join(', '))}</div></div><b class="tnum ${n.batal ? 'coret' : ''}">${rp(n.total)}</b>${ic('chev-d', 'sm chev')}</summary>
+            <div class="nota-body"><div class="table-wrap"><table class="tbl compact"><thead><tr><th>Barang</th><th>Jenis</th><th class="r">Qty</th><th class="r">Harga</th><th class="r">Total</th></tr></thead><tbody>${n.items.map((i) => `<tr><td>${esc(i.nama)}${i.idAset ? ` <a class="xs" href="#/aset?q=${esc(i.idAset)}">${esc(i.idAset)}</a>` : ''}${i.jenis === 'Alat' ? `<div class="xs muted">dari ${esc(i.sumberKas || '')}</div>` : ''}</td><td>${badgeJenisBlj(i.jenis)}</td><td class="r tnum">${fmtDec(i.qty)} ${esc(i.satuan)}</td><td class="r tnum">${rp(i.harga)}</td><td class="r tnum">${rp(i.total)}</td></tr>`).join('')}</tbody></table></div>
               <div class="row wrap gap-8 mt-8"><span class="xs muted grow">${esc(n.metode || '')} · dicatat ${esc(n.oleh)}${n.diubah ? ' · diubah ' + esc(n.diubahOleh) : ''}${n.catatan ? ' · ' + esc(n.catatan) : ''}${n.batal ? ' · dibatalkan ' + esc(n.dibatalkanOleh) + ': ' + esc(n.alasanBatal) : ''}</span>
                 <button class="btn sm" data-pdf="${esc(n.id)}">${ic('download', 'sm')}PDF</button>${bolehUbah(n) ? `<button class="btn sm" data-ubah="${esc(n.id)}">${ic('edit', 'sm')}Ubah</button>` : ''}${bolehBatal(n) ? `<button class="btn sm danger" data-batal="${esc(n.id)}">${ic('ban', 'sm')}Batalkan</button>` : ''}</div></div></details>`).join('')}</div>`; }).join('') : `<div class="card">${kosongHTML('Belum ada nota belanja pada rentang ini.', 'bag')}</div>`}`;
     };
@@ -187,8 +197,10 @@ Pages.belanja = {
       if (['b-tgl', 'b-sumber', 'b-metode', 'b-cat'].includes(e.target.id)) { bacaMeta(); simpanDraft(); }
     });
     el.addEventListener('change', (e) => {
+      if (e.target.id === 'b-sk') { draft.sumberKas = e.target.value; simpanDraft(); const k = $('#sk-ket', wadah); if (k) k.textContent = draft.sumberKas === 'Dana Aset' ? 'Otomatis diajukan ke Dana Aset — sah setelah disetujui 2 owner (dengan PIN).' : 'Memotong ' + draft.sumberKas + ' pada tanggal belanja (tidak mengurangi laba).'; return; }
       const tr = e.target.closest('#blj tr[data-i]'); if (!tr) return;
       const i = +tr.dataset.i, b = draft.baris[i];
+      if (e.target.id === 'b-sk') { draft.sumberKas = e.target.value; simpanDraft(); const k = $('#sk-ket', wadah); if (k) k.textContent = draft.sumberKas === 'Dana Aset' ? 'Otomatis diajukan ke Dana Aset — sah setelah disetujui 2 owner (dengan PIN).' : 'Memotong ' + draft.sumberKas + ' pada tanggal belanja (tidak mengurangi laba).'; return; }
       if (e.target.dataset.f === 'jenis') { b.jenis = e.target.value; if (b.jenis === 'Alat' && !b.kategoriAset) b.kategoriAset = katAset()[0]; simpanDraft(); tr.outerHTML = barisHTML(b, i); segarRingkas(); }
       if (e.target.dataset.f === 'kategoriAset') { b.kategoriAset = e.target.value; simpanDraft(); }
       if (e.target.dataset.f === 'nama') { const s = saran.find((x) => x.nama.toLowerCase() === b.nama.trim().toLowerCase()); if (s && s.jenis && s.jenis !== b.jenis && !b.qty) { b.jenis = s.jenis; if (b.jenis === 'Alat' && !b.kategoriAset) b.kategoriAset = katAset()[0]; simpanDraft(); tr.outerHTML = barisHTML(b, i); segarRingkas(); const q = $(`#blj tr[data-i="${i}"] [data-f=qty]`, wadah); if (q) q.focus(); } }
@@ -198,7 +210,7 @@ Pages.belanja = {
       const tb = e.target.closest('[data-tambah]'); if (tb) { bacaMeta(); draft.baris.push(barisKosong(tb.dataset.tambah)); if (tb.dataset.tambah === 'Alat') draft.baris[draft.baris.length - 1].kategoriAset = katAset()[0]; simpanDraft(); form(); const last = $$('#blj [data-f=nama]', wadah).pop(); if (last) last.focus(); return; }
       const hp = e.target.closest('[data-hapus]'); if (hp) { bacaMeta(); draft.baris.splice(+hp.dataset.hapus, 1); if (!draft.baris.length) draft.baris.push(barisKosong()); simpanDraft(); form(); return; }
       const pdf = e.target.closest('[data-pdf]'); if (pdf) { const n = (dataList || []).find((x) => x.id === pdf.dataset.pdf); if (n) tampilPDF(() => Dok.notaBelanja(n), Dok.nama('Nota', n.id), 'Nota belanja ' + n.id, tgl(n.tanggal, 'EEEE, d MMM yyyy') + ' · ' + rp(n.total), pdf); return; }
-      const ub = e.target.closest('[data-ubah]'); if (ub) { const n = (dataList || []).find((x) => x.id === ub.dataset.ubah); if (!n) return; draft = { id: n.id, tanggal: n.tanggal, sumber: n.sumber, metode: n.metode || 'Kas Lapak', catatan: n.catatan, baris: n.items.map((i) => ({ jenis: i.jenis, nama: i.nama, qty: String(i.qty), satuan: i.satuan, harga: i.harga, kategoriAset: '' })) }; langkah = 'isi'; tab = 'catat'; $('#tabs', el).innerHTML = segHTML([{ v: 'catat', i: 'plus', l: 'Catat nota' }, { v: 'daftar', i: 'list', l: 'Daftar per hari' }], tab); pasangSeg($('#tabs .seg', el), (v) => { tab = v; gambar(); }); gambar(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const ub = e.target.closest('[data-ubah]'); if (ub) { const n = (dataList || []).find((x) => x.id === ub.dataset.ubah); if (!n) return; const alatPertama = n.items.find((i) => i.jenis === 'Alat'); draft = { id: n.id, tanggal: n.tanggal, sumber: n.sumber, metode: n.metode || 'Kas Lapak', catatan: n.catatan, sumberKas: alatPertama && SUMBER_KAS.includes(alatPertama.sumberKas) ? alatPertama.sumberKas : 'Kas Seduh', baris: n.items.map((i) => ({ jenis: jenisBlj(i.jenis), nama: i.nama, qty: String(i.qty), satuan: i.satuan, harga: i.harga, kategoriAset: '' })) }; langkah = 'isi'; tab = 'catat'; $('#tabs', el).innerHTML = segHTML([{ v: 'catat', i: 'plus', l: 'Catat nota' }, { v: 'daftar', i: 'list', l: 'Daftar per hari' }], tab); pasangSeg($('#tabs .seg', el), (v) => { tab = v; gambar(); }); gambar(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
       const bt = e.target.closest('[data-batal]'); if (bt) { const r = await batalkanData([{ jenis: 'BELANJA', id: bt.dataset.batal }], { judul: 'Batalkan nota ' + bt.dataset.batal, contoh: 'mis. nota tercatat dua kali', catatan: 'Nota ditandai "Dibatalkan" (tidak dihapus) dan tidak dihitung lagi. Alat dari nota ini ikut keluar dari daftar aset.' }); if (r && r.success) muatDaftar(); return; }
       const a = e.target.closest('[data-act]'); if (!a) return;
       const act = a.dataset.act;
@@ -211,7 +223,7 @@ Pages.belanja = {
       if (act === 'ke-daftar') { langkah = 'isi'; tersimpan = null; tab = 'daftar'; $('#tabs', el).innerHTML = segHTML([{ v: 'catat', i: 'plus', l: 'Catat nota' }, { v: 'daftar', i: 'list', l: 'Daftar per hari' }], tab); pasangSeg($('#tabs .seg', el), (v) => { tab = v; gambar(); }); rentang = Param.bulan30(); gambar(); }
       if (act === 'pdf' && tersimpan) tampilPDF(() => Dok.notaBelanja(tersimpan), Dok.nama('Nota', tersimpan.id), 'Nota belanja ' + tersimpan.id, rp(tersimpan.total), a);
       if (act === 'rekap-pdf' && dataList) {
-        const rows = [].concat(...dataList.filter((n) => !n.batal).map((n) => n.items.map((i) => ({ tanggal: n.tanggal, nota: n.id, sumber: n.sumber, jenis: i.jenis, nama: i.nama, qty: i.qty, satuan: i.satuan, harga: i.harga, total: i.total }))));
+        const rows = [].concat(...dataList.filter((n) => !n.batal).map((n) => n.items.map((i) => ({ tanggal: n.tanggal, nota: n.id, sumber: n.sumber, jenis: i.jenis, sumberKas: i.sumberKas, nama: i.nama, qty: i.qty, satuan: i.satuan, harga: i.harga, total: i.total }))));
         unduhPDF('Belanja-' + rentang.dari + '_' + rentang.sampai, 'Belanja bahan & alat ' + tgl(rentang.dari) + ' – ' + tgl(rentang.sampai), LAPORAN.belanja.kol, rows, LAPORAN.belanja.sum(rows), { landscape: true });
       }
     });
